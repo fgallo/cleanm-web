@@ -4,6 +4,7 @@ import { Temporal } from "temporal-polyfill";
 
 import { describeFailure } from "@/api/client.ts";
 import { invoiceKeys, type Invoice } from "@/api/invoices.ts";
+import { jobKeys } from "@/api/jobs.ts";
 import {
   createPayment,
   deletePayment,
@@ -142,11 +143,13 @@ export default function InvoicePayments({ invoice }: { invoice: Invoice }) {
 // whether it is closed, all derived by the API, which answers a payment
 // with the payment alone. So the invoice is asked for again, and whoever
 // waits for this keeps its form until the page shows the answer. The lists
-// say what each invoice still has to receive, and are asked for again too.
+// say what each invoice still has to receive, and a job whether its invoice
+// was paid: both are asked for again too.
 function useInvoiceAgain(invoiceId: string): () => Promise<void> {
   const queryClient = useQueryClient();
   return async () => {
     void queryClient.invalidateQueries({ queryKey: invoiceKeys.ranges() });
+    void queryClient.invalidateQueries({ queryKey: jobKeys.all });
     await queryClient.invalidateQueries({
       queryKey: invoiceKeys.detail(invoiceId),
     });
