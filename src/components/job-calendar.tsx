@@ -7,14 +7,16 @@ import dayGridPlugin from "@fullcalendar/react/daygrid";
 import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import { cn } from "cn";
-import { ReceiptText } from "lucide-react";
+import { CircleDollarSign, ReceiptText } from "lucide-react";
 import { Temporal } from "temporal-polyfill";
 
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "./job-calendar.css";
 
+import type { InvoiceSummary } from "@/api/invoices.ts";
 import type { DateRange, Job } from "@/api/jobs.ts";
+import { paidState, paidStateLabels } from "@/lib/invoice-labels.ts";
 
 // The month and week calendar of jobs. The only module that imports
 // FullCalendar: the page gives it jobs and is told which days are on
@@ -99,14 +101,24 @@ function JobEvent({
       )}
       <div className={cn(info.titleClass, "flex items-center gap-1")}>
         <span className="truncate">{info.event.title}</span>
-        {invoice !== null && (
-          // The title is what a pointer shows and a screen reader says.
-          <ReceiptText role="img" className="size-3 shrink-0">
-            <title>{`Invoice #${invoice.number}`}</title>
-          </ReceiptText>
-        )}
+        {invoice !== null && <InvoiceMark invoice={invoice} />}
       </div>
     </>
+  );
+}
+
+// The mark of a job that has an invoice: a receipt while any of it is still
+// to come in, a coin once it is paid, so a month shows at a glance what is
+// owed. The title is what a pointer shows and a screen reader says.
+function InvoiceMark({ invoice }: { invoice: InvoiceSummary }) {
+  const state = paidState(invoice);
+  const Mark = state === "paid" ? CircleDollarSign : ReceiptText;
+  return (
+    <Mark role="img" className="size-3 shrink-0">
+      <title>
+        {`Invoice #${invoice.number}, ${paidStateLabels[state].toLowerCase()}`}
+      </title>
+    </Mark>
   );
 }
 
