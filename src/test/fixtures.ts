@@ -1,7 +1,7 @@
 import type { Session } from "@/api/auth.ts";
 import type { Client } from "@/api/clients.ts";
 import type { Helper } from "@/api/helpers.ts";
-import type { Invoice } from "@/api/invoices.ts";
+import type { Invoice, InvoiceSummary } from "@/api/invoices.ts";
 import type { Job } from "@/api/jobs.ts";
 import type { Property } from "@/api/properties.ts";
 import type { RecurringSeries } from "@/api/recurring-series.ts";
@@ -213,7 +213,15 @@ export const bobVisit: Job = doneBy(
     people: 1,
     onSiteMinutes: 150,
     recurringSeriesId: null,
-    invoice: { id: "0199c4b0-7d2e-7a10-8c3e-3f1c9a2b4d50", number: 12 },
+    // Half of it came in by e-transfer: what `bobInvoice` below says.
+    invoice: {
+      id: "0199c4b0-7d2e-7a10-8c3e-3f1c9a2b4d50",
+      number: 12,
+      paidCents: 11300,
+      amountDueCents: 11300,
+      paid: false,
+      paymentMethods: ["e_transfer"],
+    },
     createdAt: "2026-11-02T16:00:00.000Z",
     updatedAt: "2026-11-17T21:10:00.000Z",
   },
@@ -344,6 +352,21 @@ export const bobInvoice: Invoice = {
   createdAt: "2026-11-17T21:10:00.000Z",
   updatedAt: "2026-11-18T15:00:00.000Z",
 };
+
+// What the job of an invoice says of it, as the API would: its amounts, and
+// the methods of its payments, each once, in alphabetical order.
+export function summaryOf(invoice: Invoice): InvoiceSummary {
+  return {
+    id: invoice.id,
+    number: invoice.number,
+    paidCents: invoice.paidCents,
+    amountDueCents: invoice.amountDueCents,
+    paid: invoice.paid,
+    paymentMethods: [
+      ...new Set(invoice.payments.map((payment) => payment.method)),
+    ].sort(),
+  };
+}
 
 // The invoice Alice's visit gets when one is generated with 10% off for a
 // referral: three hours by the hour, due two weeks later, nothing paid yet.

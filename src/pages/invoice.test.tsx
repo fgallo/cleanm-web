@@ -18,6 +18,7 @@ import {
   bobInvoice,
   bobVisit,
   session,
+  summaryOf,
 } from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
 
@@ -329,7 +330,7 @@ test("copies the current details into an invoice again, after asking twice", asy
 test("deletes an invoice nobody paid, after asking twice, and frees its visit", async () => {
   const invoiced: Job = {
     ...aliceVisit,
-    invoice: { id: aliceInvoice.id, number: aliceInvoice.number },
+    invoice: summaryOf(aliceInvoice),
   };
   const alicePath = `/invoices/${aliceInvoice.id}`;
   let deleted = false;
