@@ -15,6 +15,7 @@ import {
   bobInvoice,
   bobVisit,
   session,
+  summaryOf,
 } from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
 
@@ -57,7 +58,7 @@ function aliceVisitRoutes() {
 test("generates the invoice of a job from its day, with a percentage off", async () => {
   const invoiced: Job = {
     ...aliceVisit,
-    invoice: { id: aliceInvoice.id, number: aliceInvoice.number },
+    invoice: summaryOf(aliceInvoice),
   };
   let generated = false;
   const requests = mockApi(

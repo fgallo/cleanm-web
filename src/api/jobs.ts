@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { get, patch, post } from "./client.ts";
+import type { InvoiceSummary } from "./invoices.ts";
 
 export const serviceTypes = ["regular", "deep", "move_in", "move_out"] as const;
 export type ServiceType = (typeof serviceTypes)[number];
@@ -68,7 +69,9 @@ export type Job = {
   people: number;
   onSiteMinutes: number;
   recurringSeriesId: string | null;
-  invoice: { id: string; number: number } | null;
+  // The invoice of the visit, with what came in for it; `null` while it
+  // has none.
+  invoice: InvoiceSummary | null;
   createdAt: string;
   updatedAt: string;
 };

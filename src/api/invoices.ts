@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { apiUrl, del, get, patch, post } from "./client.ts";
 import type { DateRange, Job, JobStatus } from "./jobs.ts";
-import type { Payment } from "./payments.ts";
+import type { Payment, PaymentMethod } from "./payments.ts";
 
 // The shape GET /invoices/:id returns. An invoice bills one visit and keeps
 // its own copy of what it prints: the pricing, the tax, who it bills and who
@@ -79,6 +79,18 @@ export type Invoice = {
   propertyId: string;
   createdAt: string;
   updatedAt: string;
+};
+
+// An invoice as its job says it (`invoice` on `Job`): enough to link to it
+// and to say whether it was paid, and how, without asking for it. The
+// amounts are the invoice's own, under the same names.
+export type InvoiceSummary = Pick<
+  Invoice,
+  "id" | "number" | "paidCents" | "amountDueCents" | "paid"
+> & {
+  // The methods of its payments, each once, in alphabetical order; empty
+  // while nothing came in.
+  paymentMethods: PaymentMethod[];
 };
 
 export const invoiceKeys = {
