@@ -2,7 +2,14 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { json, mockApi, networkFailure, routes } from "@/test/api.ts";
-import { aliceVisit, bobVisit, session } from "@/test/fixtures.ts";
+import {
+  aliceInvoice,
+  aliceVisit,
+  bobInvoice,
+  bobVisit,
+  session,
+  summaryOf,
+} from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
 
 // Only the clock is replaced, so the calendar opens on a known month while
@@ -48,10 +55,51 @@ test("marks the jobs that have an invoice", async () => {
   // accessible name.
   const invoiced = (await screen.findByText("Bob Sample"))
     .parentElement as HTMLElement;
-  const mark = within(invoiced).getByTitle("Invoice #12");
+  // Half of Bob's invoice came in: still a receipt, as money is to come.
+  const mark = within(invoiced).getByTitle("Invoice #12, partly paid");
   expect(mark.parentElement?.getAttribute("role")).toBe("img");
+  expect(mark.parentElement?.getAttribute("class")).toContain(
+    "lucide-receipt-text",
+  );
   // Alice's visit has no invoice, and no mark.
   expect(screen.getAllByTitle(/Invoice/)).toEqual([mark]);
+});
+
+test("tells an invoice that was paid from one that still has to be", async () => {
+  mockApi(
+    routes({
+      "GET /auth/me": () => json(200, session),
+      "GET /jobs": () =>
+        json(200, [
+          // Nothing came in for Alice's, all of it for Bob's.
+          { ...aliceVisit, invoice: summaryOf(aliceInvoice) },
+          {
+            ...bobVisit,
+            invoice: {
+              ...summaryOf(bobInvoice),
+              paidCents: 22600,
+              amountDueCents: 0,
+              paid: true,
+            },
+          },
+        ]),
+    }),
+  );
+  renderApp({ route: "/calendar" });
+
+  // Which icon a mark is, by the class Lucide gives each.
+  const markOf = async (client: string, title: string) =>
+    within((await screen.findByText(client)).parentElement as HTMLElement)
+      .getByTitle(title)
+      .parentElement?.getAttribute("class");
+  // A receipt while money is still to come in, a coin once it all did.
+  expect(await markOf("Alice Example", "Invoice #13, unpaid")).toContain(
+    "lucide-receipt-text",
+  );
+  expect(await markOf("Bob Sample", "Invoice #12, paid")).toContain(
+    "lucide-circle-dollar-sign",
+  );
+  expect(screen.getAllByTitle(/Invoice/)).toHaveLength(2);
 });
 
 test("gives a job the room of its time at the house", async () => {
