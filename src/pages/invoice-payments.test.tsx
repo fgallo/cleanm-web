@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Invoice } from "@/api/invoices.ts";
+import type { Job } from "@/api/jobs.ts";
 import type { Payment } from "@/api/payments.ts";
 import {
   apiError,
@@ -12,7 +13,13 @@ import {
   routes,
   validationError,
 } from "@/test/api.ts";
-import { aliceInvoice, bobInvoice, session } from "@/test/fixtures.ts";
+import {
+  aliceInvoice,
+  aliceVisit,
+  bobInvoice,
+  session,
+  summaryOf,
+} from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
 
 // 02:00 UTC on the 18th is still the evening of the 17th in Toronto, where
@@ -538,4 +545,46 @@ test("says why a payment was not changed or deleted, and keeps it", async () => 
   click("Keep it");
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Delete payment" })).toBeDefined();
+});
+
+test("says on the day of the visit that its invoice was paid", async () => {
+  const visit = (invoice: Invoice): Job => ({
+    ...aliceVisit,
+    invoice: summaryOf(invoice),
+  });
+  // What the day says of the payment of Alice's visit.
+  const paymentOfVisit = async () =>
+    (await screen.findByText("Payment")).nextElementSibling?.textContent;
+  let paid = false;
+  const requests = mockApi(
+    routes({
+      "GET /auth/me": () => json(200, session),
+      "GET /jobs": () => json(200, [visit(paid ? alicePaid : aliceInvoice)]),
+      [`GET ${alicePath}`]: () => json(200, paid ? alicePaid : aliceInvoice),
+      [`POST ${alicePath}/payments`]: () => {
+        paid = true;
+        return json(201, recorded(inFull, aliceInvoice));
+      },
+    }),
+  );
+  // Nothing fetched is asked for again by itself: only what the payment
+  // makes stale.
+  renderApp({ route: "/calendar/2026-11-17", keepFetched: true });
+
+  expect(await paymentOfVisit()).toBe("Unpaid $137.30 due");
+  fireEvent.click(screen.getByRole("link", { name: "#13" }));
+  await screen.findByRole("heading", { name: "Invoice #13" });
+  click("Record payment");
+  click("Save payment");
+  await waitFor(() => {
+    expect(screen.queryByLabelText("Amount")).toBeNull();
+  });
+
+  fireEvent.click(
+    screen.getByRole("link", { name: "Back to the day of the visit" }),
+  );
+  await waitFor(async () => {
+    expect(await paymentOfVisit()).toBe("Paid by e-transfer");
+  });
+  expect(requests.filter((r) => r.path === "/jobs")).toHaveLength(2);
 });

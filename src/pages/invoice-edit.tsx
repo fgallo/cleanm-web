@@ -10,6 +10,7 @@ import {
   type Invoice,
   type InvoiceInput,
 } from "@/api/invoices.ts";
+import { jobKeys } from "@/api/jobs.ts";
 import InvoiceForm from "@/components/invoice-form.tsx";
 import InvoicePricingFields from "@/components/invoice-pricing-fields.tsx";
 import RequestFailed from "@/components/request-failed.tsx";
@@ -106,9 +107,11 @@ function EditForm({ invoice }: { invoice: Invoice }) {
     onSuccess: (updated) => {
       // Its page shows the answer, with the amounts the API derived. The
       // lists are asked for again: of its month, and of the one it left
-      // when the issue date changed.
+      // when the issue date changed. So are the jobs: what an invoice
+      // charges changes what its job says is still due.
       queryClient.setQueryData(invoiceKeys.detail(updated.id), updated);
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.ranges() });
+      void queryClient.invalidateQueries({ queryKey: jobKeys.all });
       void navigate(invoicePath);
     },
   });

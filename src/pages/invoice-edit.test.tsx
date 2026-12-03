@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Invoice } from "@/api/invoices.ts";
@@ -9,7 +9,13 @@ import {
   routes,
   validationError,
 } from "@/test/api.ts";
-import { aliceInvoice, bobInvoice, session } from "@/test/fixtures.ts";
+import {
+  aliceInvoice,
+  bobInvoice,
+  bobVisit,
+  session,
+  summaryOf,
+} from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
 
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -108,6 +114,59 @@ test("edits an invoice and sends only what changed", async () => {
     description: "Oven included",
     fixedPriceCents: 18000,
   });
+});
+
+test("says on the day of the visit what its invoice has to receive now", async () => {
+  // $180.00 with the tax, less the half of the $226.00 that had come in.
+  const cheaper: Invoice = {
+    ...bobInvoice,
+    fixedPriceCents: 18000,
+    subtotalCents: 18000,
+    taxCents: 2340,
+    totalCents: 20340,
+    amountDueCents: 9040,
+  };
+  // What the day says of the payment of Bob's visit.
+  const paymentOfVisit = async () =>
+    (await screen.findByText("Payment")).nextElementSibling?.textContent;
+  let saved = false;
+  const requests = mockApi(
+    routes({
+      "GET /auth/me": () => json(200, session),
+      "GET /jobs": () =>
+        json(200, [
+          saved ? { ...bobVisit, invoice: summaryOf(cheaper) } : bobVisit,
+        ]),
+      [`GET ${bobPath}`]: () => json(200, saved ? cheaper : bobInvoice),
+      [`PATCH ${bobPath}`]: () => {
+        saved = true;
+        return json(200, cheaper);
+      },
+    }),
+  );
+  // Nothing fetched is asked for again by itself: only what the change
+  // makes stale.
+  renderApp({ route: "/calendar/2026-11-17", keepFetched: true });
+
+  expect(await paymentOfVisit()).toBe(
+    "Partly paid by e-transfer · $113.00 due",
+  );
+  fireEvent.click(screen.getByRole("link", { name: "#12" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Edit" }));
+  await screen.findByLabelText("Issue date");
+  fill("Agreed price", "180");
+  save();
+
+  await screen.findByRole("heading", { name: "Invoice #12" });
+  fireEvent.click(
+    screen.getByRole("link", { name: "Back to the day of the visit" }),
+  );
+  await waitFor(async () => {
+    expect(await paymentOfVisit()).toBe(
+      "Partly paid by e-transfer · $90.40 due",
+    );
+  });
+  expect(requests.filter((r) => r.path === "/jobs")).toHaveLength(2);
 });
 
 test("takes the discount off what the hours and the rate come to", async () => {
