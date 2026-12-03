@@ -1,15 +1,18 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
+import type { InvoiceSummary } from "@/api/invoices.ts";
 import { json, mockApi, networkFailure, routes } from "@/test/api.ts";
 import {
   alice,
   aliceVisit,
+  bobInvoice,
   bobVisit,
   carla,
   dan,
   doneBy,
   session,
+  summaryOf,
 } from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
 
@@ -101,9 +104,73 @@ test("lists the jobs of a day with what each visit needs", async () => {
   expect(afternoon.getByText("Price").nextElementSibling?.textContent).toBe(
     "$200.00 agreed price",
   );
-  expect(afternoon.getByText("#12")).toBeDefined();
+  expect(
+    afternoon.getByRole("link", { name: "#12" }).getAttribute("href"),
+  ).toBe(`/invoices/${bobInvoice.id}`);
+  // Half of it came in: how, and what is still to collect.
+  expect(detailOf("Bob Sample", "Payment").textContent).toBe(
+    "Partly paid by e-transfer · $113.00 due",
+  );
+  // What is paid is an invoice: Alice's visit has none yet.
+  expect(morning.queryByText("Payment")).toBeNull();
   expect(afternoon.getByText("Bring the long ladder.")).toBeDefined();
 });
+
+// What the API says of Bob's invoice of $226.00, and how the day reads it.
+const paymentCases: Array<[string, Partial<InvoiceSummary>, string]> = [
+  [
+    "nothing came in",
+    { paidCents: 0, amountDueCents: 22600, paymentMethods: [] },
+    "Unpaid $226.00 due",
+  ],
+  [
+    "all of it came in, in two ways",
+    {
+      paidCents: 22600,
+      amountDueCents: 0,
+      paid: true,
+      paymentMethods: ["cash", "e_transfer"],
+    },
+    "Paid by cash and e-transfer",
+  ],
+  [
+    // A discount of all of it: paid without a payment.
+    "there is nothing to pay",
+    { paidCents: 0, amountDueCents: 0, paid: true, paymentMethods: [] },
+    "Paid",
+  ],
+  [
+    // Edited below what had come in: nothing is due, and nothing is owed
+    // back on this page.
+    "more came in than it charges now",
+    {
+      paidCents: 22600,
+      amountDueCents: -2600,
+      paid: true,
+      paymentMethods: ["cash"],
+    },
+    "Paid by cash",
+  ],
+];
+
+test.each(paymentCases)(
+  "says whether the invoice of a job was paid when %s",
+  async (_, said, expected) => {
+    mockApi(
+      routes({
+        "GET /auth/me": () => json(200, session),
+        "GET /jobs": () =>
+          json(200, [
+            { ...bobVisit, invoice: { ...summaryOf(bobInvoice), ...said } },
+          ]),
+      }),
+    );
+    renderApp({ route: "/calendar/2026-11-17" });
+
+    await screen.findByRole("heading", { name: "Bob Sample" });
+    expect(detailOf("Bob Sample", "Payment").textContent).toBe(expected);
+  },
+);
 
 test("shows who does each job and what each helper is paid for it", async () => {
   mockApi(

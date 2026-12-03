@@ -4,13 +4,14 @@ import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { Temporal } from "temporal-polyfill";
 
-import { canBeInvoiced } from "@/api/invoices.ts";
+import { canBeInvoiced, type InvoiceSummary } from "@/api/invoices.ts";
 import {
   jobsQueryOptions,
   type AssignedHelper,
   type Job,
   type JobStatus,
 } from "@/api/jobs.ts";
+import InvoicePaidBadge from "@/components/invoice-paid-badge.tsx";
 import RequestFailed from "@/components/request-failed.tsx";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
   formatMoney,
   formatTime,
 } from "@/lib/format.ts";
+import { paymentMethodsLabel } from "@/lib/invoice-labels.ts";
 import {
   jobStatusLabels,
   ownerLabel,
@@ -217,6 +219,7 @@ function JobCard({ job }: { job: Job }) {
           </Detail>
           <Detail label="Invoice">
             {job.invoice !== null ? (
+              // Its page is also where a payment is recorded.
               <Link
                 to={`/invoices/${job.invoice.id}`}
                 className="underline hover:text-muted-foreground"
@@ -243,6 +246,12 @@ function JobCard({ job }: { job: Job }) {
               </>
             )}
           </Detail>
+          {/* What is paid is an invoice: a job without one has no line. */}
+          {job.invoice !== null && (
+            <Detail label="Payment">
+              <InvoicePayment invoice={job.invoice} />
+            </Detail>
+          )}
           {job.notes !== null && <Detail label="Notes">{job.notes}</Detail>}
         </dl>
       </CardContent>
@@ -266,6 +275,30 @@ function AssignedHelperLine({ assigned }: { assigned: AssignedHelper }) {
             {assigned.payCents !== null &&
               `, ${formatMoney(assigned.payCents)} for the job`}
           </span>
+        </>
+      )}
+    </>
+  );
+}
+
+// Whether the invoice of a job was paid, as its own page says it, with how
+// it was paid and what is still to come in: what is asked for at the door.
+function InvoicePayment({ invoice }: { invoice: InvoiceSummary }) {
+  const said = [
+    ...(invoice.paymentMethods.length > 0
+      ? [`by ${paymentMethodsLabel(invoice.paymentMethods)}`]
+      : []),
+    ...(invoice.amountDueCents > 0
+      ? [`${formatMoney(invoice.amountDueCents)} due`]
+      : []),
+  ];
+  return (
+    <>
+      <InvoicePaidBadge invoice={invoice} />
+      {said.length > 0 && (
+        <>
+          {" "}
+          <span className="text-muted-foreground">{said.join(" · ")}</span>
         </>
       )}
     </>

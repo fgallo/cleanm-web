@@ -7,10 +7,16 @@ const currency = "CAD";
 
 const money = new Intl.NumberFormat(locale, { style: "currency", currency });
 const quantity = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+const list = new Intl.ListFormat(locale, { type: "conjunction" });
 
 // Integer cents as "$135.00".
 export function formatMoney(cents: number): string {
   return money.format(cents / 100);
+}
+
+// Several things in a sentence: "cash", "cash and e-transfer".
+export function formatList(items: string[]): string {
+  return list.format(items);
 }
 
 // A duration in minutes as hours, "3 h" or "2.5 h": the business charges

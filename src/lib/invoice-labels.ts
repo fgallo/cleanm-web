@@ -1,7 +1,7 @@
 import type { Invoice } from "@/api/invoices.ts";
 import type { ServiceType } from "@/api/jobs.ts";
 import type { PaymentMethod } from "@/api/payments.ts";
-import { formatPercent } from "@/lib/format.ts";
+import { formatList, formatPercent } from "@/lib/format.ts";
 
 // How the API's values read on screen. The lines of an invoice are named as
 // its PDF names them (`src/invoices/pdf/template.ts` in the API), so the
@@ -9,6 +9,34 @@ import { formatPercent } from "@/lib/format.ts";
 export const paymentMethodLabels: Record<PaymentMethod, string> = {
   e_transfer: "E-transfer",
   cash: "Cash",
+};
+
+// How an invoice was paid, to read after "by": "e-transfer", or "cash and
+// e-transfer" when it came in by both.
+export function paymentMethodsLabel(methods: PaymentMethod[]): string {
+  return formatList(
+    methods.map((method) => paymentMethodLabels[method].toLowerCase()),
+  );
+}
+
+// How much of an invoice came in, in a word. Paid once its payments cover
+// the total (brief, design rule 3), so an invoice with nothing to pay is
+// paid; the API says so, and nothing is added up here.
+export type PaidState = "paid" | "partly_paid" | "unpaid";
+
+export function paidState(
+  invoice: Pick<Invoice, "paid" | "paidCents">,
+): PaidState {
+  if (invoice.paid) {
+    return "paid";
+  }
+  return invoice.paidCents === 0 ? "unpaid" : "partly_paid";
+}
+
+export const paidStateLabels: Record<PaidState, string> = {
+  paid: "Paid",
+  partly_paid: "Partly paid",
+  unpaid: "Unpaid",
 };
 
 // What an invoice is usually for: a kind of cleaning, as the client reads

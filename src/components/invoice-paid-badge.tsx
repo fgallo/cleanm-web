@@ -1,19 +1,24 @@
 import type { Invoice } from "@/api/invoices.ts";
 import { Badge } from "@/components/ui/badge";
+import {
+  paidState,
+  paidStateLabels,
+  type PaidState,
+} from "@/lib/invoice-labels.ts";
 
-// How much of an invoice came in, as its page and the list of a month say
-// it. Paid once the payments cover the total (brief, design rule 3).
+const variants: Record<PaidState, "default" | "secondary" | "outline"> = {
+  paid: "default",
+  partly_paid: "secondary",
+  unpaid: "outline",
+};
+
+// How much of an invoice came in, as its page, the list of a month and the
+// job it bills say it.
 export default function InvoicePaidBadge({
   invoice,
 }: {
   invoice: Pick<Invoice, "paid" | "paidCents">;
 }) {
-  if (invoice.paid) {
-    return <Badge>Paid</Badge>;
-  }
-  return invoice.paidCents === 0 ? (
-    <Badge variant="outline">Unpaid</Badge>
-  ) : (
-    <Badge variant="secondary">Partly paid</Badge>
-  );
+  const state = paidState(invoice);
+  return <Badge variant={variants[state]}>{paidStateLabels[state]}</Badge>;
 }
