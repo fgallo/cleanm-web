@@ -116,6 +116,10 @@ export function patch<T>(path: string, body: unknown): Promise<T> {
   return request<T>("PATCH", path, body);
 }
 
+export function put<T>(path: string, body: unknown): Promise<T> {
+  return request<T>("PUT", path, body);
+}
+
 // The API answers a delete with `204` and no body.
 export function del(path: string): Promise<void> {
   return request<void>("DELETE", path);
