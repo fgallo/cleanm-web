@@ -45,6 +45,9 @@ export default function AppShell() {
             <NavLink to="/helpers" className={navLinkClass}>
               Helpers
             </NavLink>
+            <NavLink to="/services" className={navLinkClass}>
+              Services
+            </NavLink>
           </nav>
         </div>
         <div className="flex items-center gap-3 text-sm">
