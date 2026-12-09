@@ -15,8 +15,13 @@ import {
   bobVisit,
   carla,
   dan,
+  deepCleaning,
   doneBy,
   helpers,
+  moveInCleaning,
+  regularCleaning,
+  serviceOf,
+  services,
   session,
 } from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
@@ -29,6 +34,13 @@ function fill(label: string, value: string) {
 
 function valueOf(label: string): string {
   return screen.getByLabelText<Control>(label).value;
+}
+
+function optionsOf(label: string): (string | null)[] {
+  return Array.from(
+    screen.getByLabelText<HTMLSelectElement>(label).options,
+    (option) => option.textContent,
+  );
 }
 
 // The box that says whether this person does the job.
@@ -57,6 +69,7 @@ test("edits a job from its day and sends only what changed", async () => {
       "GET /jobs": () => json(200, [saved ? done : aliceVisit, bobVisit]),
       [`GET /jobs/${aliceVisit.id}`]: () => json(200, aliceVisit),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${aliceVisit.id}`]: () => {
         saved = true;
         return json(200, done);
@@ -75,7 +88,13 @@ test("edits a job from its day and sends only what changed", async () => {
   expect(valueOf("Date")).toBe("2026-11-17");
   expect(valueOf("Start time")).toBe("09:00");
   expect(valueOf("Hours")).toBe("3");
-  expect(valueOf("Service")).toBe("regular");
+  expect(valueOf("Service")).toBe(regularCleaning.id);
+  // The services on offer: not the one that no longer is.
+  expect(optionsOf("Service")).toEqual([
+    "Regular cleaning",
+    "Deep cleaning",
+    "Move-out cleaning",
+  ]);
   expect(valueOf("Hourly rate")).toBe("45.00");
   expect(valueOf("Agreed price")).toBe("");
   expect(screen.getByText("Blank charges by the hour: $135.00.")).toBeDefined();
@@ -128,6 +147,7 @@ test("follows a job to the day it is moved to", async () => {
       "GET /jobs": () => json(200, [moved]),
       [`GET /jobs/${weekly.id}`]: () => json(200, weekly),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${weekly.id}`]: () => json(200, moved),
     }),
   );
@@ -162,7 +182,7 @@ test("follows a job to the day it is moved to", async () => {
 test("clears an agreed price and sends money as cents", async () => {
   const hourly: Job = {
     ...bobVisit,
-    serviceType: "deep",
+    service: serviceOf(deepCleaning),
     hourlyRateCents: 4750,
     fixedPriceCents: null,
     priceCents: 11875,
@@ -173,6 +193,7 @@ test("clears an agreed price and sends money as cents", async () => {
       "GET /jobs": () => json(200, [hourly]),
       [`GET /jobs/${bobVisit.id}`]: () => json(200, bobVisit),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${bobVisit.id}`]: () => json(200, hourly),
     }),
   );
@@ -184,14 +205,14 @@ test("clears an agreed price and sends money as cents", async () => {
   expect(
     screen.getByText("Invoice #12 keeps the price it was generated with."),
   ).toBeDefined();
-  fill("Service", "deep");
+  fill("Service", deepCleaning.id);
   fill("Hourly rate", "47.5");
   fill("Agreed price", "");
   save();
 
-  expect(await screen.findByText("Deep")).toBeDefined();
+  expect(await screen.findByText("Deep cleaning")).toBeDefined();
   expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({
-    serviceType: "deep",
+    serviceId: deepCleaning.id,
     hourlyRateCents: 4750,
     fixedPriceCents: null,
   });
@@ -207,6 +228,7 @@ test("assigns a helper at a rate of the job's own", async () => {
       "GET /jobs": () => json(200, [special]),
       [`GET /jobs/${aliceVisit.id}`]: () => json(200, aliceVisit),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${aliceVisit.id}`]: () => json(200, special),
     }),
   );
@@ -247,6 +269,7 @@ test("returns a job to the usual rate of its helper", async () => {
       "GET /jobs": () => json(200, [usual]),
       [`GET /jobs/${special.id}`]: () => json(200, special),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${special.id}`]: () => json(200, usual),
     }),
   );
@@ -280,6 +303,7 @@ test("clears the rate a job has for a helper", async () => {
       "GET /jobs": () => json(200, [usual]),
       [`GET /jobs/${special.id}`]: () => json(200, special),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${special.id}`]: () => json(200, usual),
     }),
   );
@@ -304,6 +328,7 @@ test("takes the owner off a job the helper does alone", async () => {
       "GET /jobs": () => json(200, [alone]),
       [`GET /jobs/${together.id}`]: () => json(200, together),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${together.id}`]: () => json(200, alone),
     }),
   );
@@ -334,6 +359,7 @@ test("counts one person while nobody is marked", async () => {
       "GET /auth/me": () => json(200, session),
       [`GET /jobs/${aliceVisit.id}`]: () => json(200, aliceVisit),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
     }),
   );
   renderApp({ route: `/jobs/${aliceVisit.id}/edit` });
@@ -358,6 +384,7 @@ test("keeps an inactive helper on a job without sending them again", async () =>
       "GET /jobs": () => json(200, [noted]),
       [`GET /jobs/${dansJob.id}`]: () => json(200, dansJob),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${dansJob.id}`]: () => json(200, noted),
     }),
   );
@@ -385,6 +412,7 @@ test("sends the whole list when a helper joins one who became inactive", async (
       "GET /jobs": () => json(200, [both]),
       [`GET /jobs/${dansJob.id}`]: () => json(200, dansJob),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${dansJob.id}`]: () => json(200, both),
     }),
   );
@@ -413,6 +441,7 @@ test("returns to the day without asking the API when nothing changed", async () 
       "GET /jobs": () => json(200, [aliceVisit]),
       [`GET /jobs/${aliceVisit.id}`]: () => json(200, aliceVisit),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
     }),
   );
   renderApp({ route: `/jobs/${aliceVisit.id}/edit` });
@@ -426,12 +455,82 @@ test("returns to the day without asking the API when nothing changed", async () 
   expect(requests.some((r) => r.method === "PATCH")).toBe(false);
 });
 
+test("keeps on offer the service a job is of once it is no longer offered", async () => {
+  // Move-in cleanings are no longer offered; the job that was one still is.
+  const movedIn: Job = { ...aliceVisit, service: serviceOf(moveInCleaning) };
+  const noted: Job = { ...movedIn, notes: "Gate code 4321." };
+  const requests = mockApi(
+    routes({
+      "GET /auth/me": () => json(200, session),
+      "GET /jobs": () => json(200, [noted]),
+      [`GET /jobs/${movedIn.id}`]: () => json(200, movedIn),
+      "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
+      [`PATCH /jobs/${movedIn.id}`]: () => json(200, noted),
+    }),
+  );
+  renderApp({ route: `/jobs/${movedIn.id}/edit` });
+
+  await screen.findByLabelText("Status");
+  expect(valueOf("Service")).toBe(moveInCleaning.id);
+  expect(optionsOf("Service")).toEqual([
+    "Regular cleaning",
+    "Deep cleaning",
+    "Move-in cleaning (inactive)",
+    "Move-out cleaning",
+  ]);
+  fill("Notes about the job", "Gate code 4321.");
+  save();
+
+  expect(
+    await screen.findByRole("heading", { name: "Tuesday, November 17, 2026" }),
+  ).toBeDefined();
+  expect(await screen.findByText("Move-in cleaning")).toBeDefined();
+  // The service the job keeps is not sent again.
+  expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({
+    notes: "Gate code 4321.",
+  });
+});
+
+test("shows under the service what the API refuses about it", async () => {
+  mockApi(
+    routes({
+      "GET /auth/me": () => json(200, session),
+      [`GET /jobs/${aliceVisit.id}`]: () => json(200, aliceVisit),
+      "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
+      // No longer offered since the form was opened.
+      [`PATCH /jobs/${aliceVisit.id}`]: () =>
+        validationError([
+          { path: "serviceId", message: "Service is not active" },
+        ]),
+    }),
+  );
+  renderApp({ route: `/jobs/${aliceVisit.id}/edit` });
+
+  await screen.findByLabelText("Status");
+  fill("Service", deepCleaning.id);
+  save();
+
+  // Under the field, and nowhere else: not below the fields as well.
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Service is not active",
+  );
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByLabelText("Service").getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  // What was picked stays, to be corrected and sent again.
+  expect(valueOf("Service")).toBe(deepCleaning.id);
+});
+
 test("shows the API's issues under the job fields they name", async () => {
   mockApi(
     routes({
       "GET /auth/me": () => json(200, session),
       [`GET /jobs/${aliceVisit.id}`]: () => json(200, aliceVisit),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH /jobs/${aliceVisit.id}`]: () =>
         // The API names a helper by their place in the list it was sent.
         validationError([
@@ -466,6 +565,7 @@ test("says when the job to edit does not exist", async () => {
       "GET /auth/me": () => json(200, session),
       [`GET /jobs/${id}`]: () => apiError(404, "not_found", "Job not found"),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
     }),
   );
   renderApp({ route: `/jobs/${id}/edit` });

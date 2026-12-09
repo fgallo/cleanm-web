@@ -12,6 +12,8 @@ import {
   dan,
   doneBy,
   helpers,
+  regularCleaning,
+  services,
   session,
 } from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
@@ -53,6 +55,7 @@ test("edits the template of a series from the list and sends only what changed",
         json(200, [saved ? longer : aliceBiweekly, bobMonthly]),
       [`GET ${seriesPath}`]: () => json(200, aliceBiweekly),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH ${seriesPath}`]: () => {
         saved = true;
         return json(200, longer);
@@ -82,7 +85,7 @@ test("edits the template of a series from the list and sends only what changed",
   expect(screen.queryByRole("button", { name: "Clear end date" })).toBeNull();
   expect(valueOf("Start time")).toBe("09:00");
   expect(valueOf("Hours")).toBe("3");
-  expect(valueOf("Service")).toBe("regular");
+  expect(valueOf("Service")).toBe(regularCleaning.id);
   expect(valueOf("Hourly rate")).toBe("45.00");
   expect(
     screen.getByRole<HTMLInputElement>("checkbox", { name: "Carla Invented" })
@@ -114,6 +117,7 @@ test("ends a series, on a later day when a visit after the first is invoiced", a
       "GET /recurring-series": () => json(200, [ended]),
       [`GET ${seriesPath}`]: () => json(200, aliceBiweekly),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH ${seriesPath}`]: (request) =>
         (request.body as { endDate: string }).endDate < "2026-11-17"
           ? apiError(409, "conflict", refusal)
@@ -151,6 +155,7 @@ test("resumes an ended series without sending its inactive helper again", async 
       "GET /recurring-series": () => json(200, [resumed]),
       [`GET ${path}`]: () => json(200, dans),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH ${path}`]: () => json(200, resumed),
     }),
   );
@@ -194,6 +199,7 @@ test("changes who does the visits of a series", async () => {
       "GET /recurring-series": () => json(200, [hers]),
       [`GET ${seriesPath}`]: () => json(200, aliceBiweekly),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`PATCH ${seriesPath}`]: () => json(200, hers),
     }),
   );
@@ -233,6 +239,7 @@ test("returns to the list without asking the API when nothing changed", async ()
       "GET /recurring-series": () => json(200, [aliceBiweekly]),
       [`GET ${seriesPath}`]: () => json(200, aliceBiweekly),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
     }),
   );
   renderApp({ route: `${seriesPath}/edit` });
@@ -262,6 +269,7 @@ test("starts the form of a visit from what the series made of it", async () => {
       "GET /jobs": () => json(200, [saved ? dearer : visit]),
       [`GET /jobs/${visit.id}`]: () => json(200, saved ? dearer : visit),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       "GET /recurring-series": () => json(200, [aliceBiweekly]),
       [`GET ${seriesPath}`]: () => json(200, aliceBiweekly),
       [`PATCH ${seriesPath}`]: () => {
@@ -300,6 +308,7 @@ test("deletes a series after asking twice", async () => {
       "GET /recurring-series": () => json(200, deleted ? [] : [aliceBiweekly]),
       [`GET ${seriesPath}`]: () => json(200, aliceBiweekly),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`DELETE ${seriesPath}`]: () => {
         deleted = true;
         return noContent();
@@ -331,6 +340,7 @@ test("says why a series cannot be deleted and keeps it", async () => {
       "GET /auth/me": () => json(200, session),
       [`GET ${seriesPath}`]: () => json(200, aliceBiweekly),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`DELETE ${seriesPath}`]: () => apiError(409, "conflict", refusal),
     }),
   );
@@ -357,6 +367,7 @@ test("says when the series to edit does not exist", async () => {
       [`GET /recurring-series/${id}`]: () =>
         apiError(404, "not_found", "Recurring series not found"),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
     }),
   );
   renderApp({ route: `/recurring-series/${id}/edit` });

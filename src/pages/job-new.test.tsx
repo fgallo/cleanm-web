@@ -1,8 +1,14 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Job } from "@/api/jobs.ts";
-import { json, mockApi, routes, validationError } from "@/test/api.ts";
+import {
+  json,
+  mockApi,
+  networkFailure,
+  routes,
+  validationError,
+} from "@/test/api.ts";
 import {
   alice,
   aliceProperties,
@@ -12,8 +18,13 @@ import {
   bobCottage,
   carla,
   clients,
+  deepCleaning,
   doneBy,
   helpers,
+  moveInCleaning,
+  regularCleaning,
+  serviceOf,
+  services,
   session,
 } from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
@@ -47,7 +58,7 @@ test("adds a job to a day, at a property of the client chosen", async () => {
       scheduledDate: "2026-11-18",
       startTime: "14:00:00",
       durationMinutes: 150,
-      serviceType: "deep",
+      service: serviceOf(deepCleaning),
       priceCents: 11250,
       notes: "First visit.",
     },
@@ -60,6 +71,7 @@ test("adds a job to a day, at a property of the client chosen", async () => {
       "GET /jobs": () => json(200, saved ? [created] : []),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${alice.id}/properties`]: () => json(200, aliceProperties),
       "POST /jobs": () => {
         saved = true;
@@ -71,10 +83,16 @@ test("adds a job to a day, at a property of the client chosen", async () => {
 
   fireEvent.click(await screen.findByRole("link", { name: "New job" }));
   await screen.findByLabelText("Client");
-  // The day the job was asked from; scheduled and regular until changed.
+  // The day the job was asked from; scheduled until changed, and of the
+  // first of the services on offer, which are the active ones.
   expect(valueOf("Date")).toBe("2026-11-18");
   expect(valueOf("Status")).toBe("scheduled");
-  expect(valueOf("Service")).toBe("regular");
+  expect(valueOf("Service")).toBe(regularCleaning.id);
+  expect(optionsOf("Service")).toEqual([
+    "Regular cleaning",
+    "Deep cleaning",
+    "Move-out cleaning",
+  ]);
   expect(valueOf("Start time")).toBe("");
   expect(valueOf("Hours")).toBe("");
   expect(valueOf("Hourly rate")).toBe("");
@@ -104,7 +122,7 @@ test("adds a job to a day, at a property of the client chosen", async () => {
   fill("Property", aliceUnit.id);
   fill("Start time", "14:00");
   fill("Hours", "2.5");
-  fill("Service", "deep");
+  fill("Service", deepCleaning.id);
   fill("Hourly rate", "45");
   expect(screen.getByText("Blank charges by the hour: $112.50.")).toBeDefined();
   expect(screen.getByText("1 person: 2 h 30 min at the house.")).toBeDefined();
@@ -125,7 +143,7 @@ test("adds a job to a day, at a property of the client chosen", async () => {
     scheduledDate: "2026-11-18",
     startTime: "14:00",
     durationMinutes: 150,
-    serviceType: "deep",
+    serviceId: deepCleaning.id,
     hourlyRateCents: 4500,
     fixedPriceCents: null,
     ownerWorks: true,
@@ -146,6 +164,7 @@ test("takes the only property of a client without asking", async () => {
       "GET /jobs": () => json(200, [created]),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${bob.id}/properties`]: () => json(200, [bobCottage]),
       "POST /jobs": () => json(201, created),
     }),
@@ -186,6 +205,7 @@ test("offers today, where the organization is, from the calendar", async () => {
       "GET /jobs": () => json(200, []),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
     }),
   );
   renderApp({ route: "/calendar" });
@@ -205,6 +225,7 @@ test("says when the client has no property to hold a job", async () => {
       "GET /auth/me": () => json(200, session),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${bob.id}/properties`]: () => json(200, []),
     }),
   );
@@ -238,6 +259,7 @@ test("shows the API's issue about the property under its field, once", async () 
       "GET /auth/me": () => json(200, session),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${bob.id}/properties`]: () => json(200, [bobCottage]),
       "POST /jobs": () =>
         validationError([
@@ -263,4 +285,62 @@ test("shows the API's issue about the property under its field, once", async () 
     "true",
   );
   expect(valueOf("Hours")).toBe("3");
+});
+
+test("says when the business has no service to give a job", async () => {
+  const requests = mockApi(
+    routes({
+      "GET /auth/me": () => json(200, session),
+      "GET /clients": () => json(200, clients),
+      "GET /helpers": () => json(200, helpers),
+      // The only one there is, no longer offered.
+      "GET /services": () => json(200, [moveInCleaning]),
+      [`GET /clients/${bob.id}/properties`]: () => json(200, [bobCottage]),
+    }),
+  );
+  renderApp({ route: "/jobs/new?date=2026-11-17" });
+
+  await screen.findByLabelText("Client");
+  expect(optionsOf("Service")).toEqual(["No service on offer"]);
+  const note = screen.getByText(/The business has no service on offer\./);
+  expect(
+    within(note).getByRole("link", { name: "Services" }).getAttribute("href"),
+  ).toBe("/services");
+  // The browser itself refuses a form whose required service is empty.
+  fill("Client", bob.id);
+  await screen.findByRole("option", { name: "78 Invented St, Toronto" });
+  fill("Start time", "09:00");
+  fill("Hours", "3");
+  fill("Hourly rate", "45");
+  expect(
+    screen.getByLabelText<HTMLSelectElement>("Service").validity.valueMissing,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Add job" }));
+  // A request would leave a moment after the click, not during it.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requests.some((r) => r.method === "POST")).toBe(false);
+});
+
+test("offers to try again when the services fail to load", async () => {
+  let failing = true;
+  mockApi(
+    routes({
+      "GET /auth/me": () => json(200, session),
+      "GET /clients": () => json(200, clients),
+      "GET /helpers": () => json(200, helpers),
+      "GET /services": () => (failing ? networkFailure() : json(200, services)),
+    }),
+  );
+  renderApp({ route: "/jobs/new?date=2026-11-17" });
+
+  // No form without what its service is picked from.
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Could not reach the API",
+  );
+  expect(screen.queryByLabelText("Client")).toBeNull();
+  failing = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await screen.findByLabelText("Client");
+  expect(valueOf("Service")).toBe(regularCleaning.id);
 });

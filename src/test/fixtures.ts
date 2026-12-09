@@ -5,6 +5,7 @@ import type { Invoice, InvoiceSummary } from "@/api/invoices.ts";
 import type { Job } from "@/api/jobs.ts";
 import type { Property } from "@/api/properties.ts";
 import type { RecurringSeries } from "@/api/recurring-series.ts";
+import type { Service } from "@/api/services.ts";
 
 // Invented, like the API's seed data.
 export const session: Session = {
@@ -109,6 +110,52 @@ export const dan: Helper = {
 
 export const helpers: Helper[] = [carla, dan];
 
+// What the business offers, in the owner's order: the usual one first.
+export const regularCleaning: Service = {
+  id: "0199c4b0-7d2e-7a10-8c3e-3f1c9a2b4d80",
+  name: "Regular cleaning",
+  active: true,
+  createdAt: "2026-10-01T13:00:00.000Z",
+  updatedAt: "2026-10-01T13:00:00.000Z",
+};
+
+export const deepCleaning: Service = {
+  id: "0199c4b0-7d2e-7a10-8c3e-3f1c9a2b4d81",
+  name: "Deep cleaning",
+  active: true,
+  createdAt: "2026-10-01T13:00:00.000Z",
+  updatedAt: "2026-10-01T13:00:00.000Z",
+};
+
+// No longer offered: listed, but no other job is given it.
+export const moveInCleaning: Service = {
+  id: "0199c4b0-7d2e-7a10-8c3e-3f1c9a2b4d82",
+  name: "Move-in cleaning",
+  active: false,
+  createdAt: "2026-10-01T13:00:00.000Z",
+  updatedAt: "2026-11-03T18:00:00.000Z",
+};
+
+export const moveOutCleaning: Service = {
+  id: "0199c4b0-7d2e-7a10-8c3e-3f1c9a2b4d83",
+  name: "Move-out cleaning",
+  active: true,
+  createdAt: "2026-10-01T13:00:00.000Z",
+  updatedAt: "2026-10-01T13:00:00.000Z",
+};
+
+export const services: Service[] = [
+  regularCleaning,
+  deepCleaning,
+  moveInCleaning,
+  moveOutCleaning,
+];
+
+// A service as the job or the series that is of it carries it.
+export function serviceOf(service: Service): Job["service"] {
+  return { id: service.id, name: service.name };
+}
+
 // A helper as a test puts them on a job: at their usual rate, or at one the
 // job has for them.
 type Member = Helper | { helper: Helper; hourlyRateCents: number };
@@ -156,7 +203,7 @@ export const aliceVisit: Job = {
   scheduledDate: "2026-11-17",
   startTime: "09:00:00",
   durationMinutes: 180,
-  serviceType: "regular",
+  service: serviceOf(regularCleaning),
   status: "scheduled",
   hourlyRateCents: 4500,
   fixedPriceCents: null,
@@ -191,7 +238,7 @@ export const bobVisit: Job = doneBy(
     scheduledDate: "2026-11-17",
     startTime: "13:30:00",
     durationMinutes: 150,
-    serviceType: "move_out",
+    service: serviceOf(moveOutCleaning),
     status: "completed",
     hourlyRateCents: 5000,
     fixedPriceCents: 20000,
@@ -239,7 +286,7 @@ export const aliceBiweekly: RecurringSeries = doneBy(
     endDate: null,
     startTime: "09:00:00",
     durationMinutes: 180,
-    serviceType: "regular",
+    service: serviceOf(regularCleaning),
     hourlyRateCents: 4500,
     fixedPriceCents: null,
     notes: null,
@@ -265,7 +312,7 @@ export const bobMonthly: RecurringSeries = {
   endDate: "2026-10-14",
   startTime: "13:30:00",
   durationMinutes: 150,
-  serviceType: "deep",
+  service: serviceOf(deepCleaning),
   hourlyRateCents: 5000,
   fixedPriceCents: 20000,
   notes: "Bring the long ladder.",

@@ -12,7 +12,10 @@ import {
   bobMonthly,
   carla,
   clients,
+  deepCleaning,
   helpers,
+  regularCleaning,
+  services,
   session,
 } from "@/test/fixtures.ts";
 import { renderApp } from "@/test/render.tsx";
@@ -46,6 +49,7 @@ test("adds a series every two weeks from the list", async () => {
       "GET /recurring-series": () => json(200, saved ? [aliceBiweekly] : []),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${alice.id}/properties`]: () => json(200, aliceProperties),
       "POST /recurring-series": () => {
         saved = true;
@@ -69,7 +73,7 @@ test("adds a series every two weeks from the list", async () => {
   expect(valueOf("Repeats")).toBe("");
   expect(valueOf("Starts")).toBe("");
   expect(valueOf("Ends")).toBe("");
-  expect(valueOf("Service")).toBe("regular");
+  expect(valueOf("Service")).toBe(regularCleaning.id);
 
   fill("Client", alice.id);
   await screen.findByRole("option", {
@@ -113,7 +117,7 @@ test("adds a series every two weeks from the list", async () => {
     endDate: null,
     startTime: "09:00",
     durationMinutes: 180,
-    serviceType: "regular",
+    serviceId: regularCleaning.id,
     hourlyRateCents: 4500,
     fixedPriceCents: null,
     ownerWorks: true,
@@ -129,6 +133,7 @@ test("adds a series on a day of the month, with an end", async () => {
       "GET /recurring-series": () => json(200, [bobMonthly]),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${bob.id}/properties`]: () => json(200, [bobCottage]),
       "POST /recurring-series": () => json(201, bobMonthly),
     }),
@@ -159,7 +164,7 @@ test("adds a series on a day of the month, with an end", async () => {
   fill("Ends", "2026-10-14");
   fill("Start time", "13:30");
   fill("Hours", "2.5");
-  fill("Service", "deep");
+  fill("Service", deepCleaning.id);
   fill("Hourly rate", "50");
   fill("Agreed price", "200");
   fill("Notes about the job", "Bring the long ladder.");
@@ -173,7 +178,7 @@ test("adds a series on a day of the month, with an end", async () => {
     endDate: "2026-10-14",
     startTime: "13:30",
     durationMinutes: 150,
-    serviceType: "deep",
+    serviceId: deepCleaning.id,
     hourlyRateCents: 5000,
     fixedPriceCents: 20000,
     ownerWorks: true,
@@ -188,6 +193,7 @@ test("sends no series while how often it repeats is not chosen", async () => {
       "GET /auth/me": () => json(200, session),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${bob.id}/properties`]: () => json(200, [bobCottage]),
     }),
   );
@@ -220,6 +226,7 @@ test("shows the API's issues under the series fields they name", async () => {
       "GET /auth/me": () => json(200, session),
       "GET /clients": () => json(200, clients),
       "GET /helpers": () => json(200, helpers),
+      "GET /services": () => json(200, services),
       [`GET /clients/${bob.id}/properties`]: () => json(200, [bobCottage]),
       "POST /recurring-series": () =>
         validationError([

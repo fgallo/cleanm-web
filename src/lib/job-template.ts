@@ -1,4 +1,5 @@
-import type { JobTemplate, ServiceType } from "@/api/jobs.ts";
+import type { JobTemplate } from "@/api/jobs.ts";
+import type { Service } from "@/api/services.ts";
 import {
   centsToDollars,
   dollarsToCents,
@@ -14,7 +15,8 @@ import {
 export type TemplateDraft = {
   startTime: string;
   hours: string;
-  serviceType: ServiceType;
+  // Blank while the organization has no service on offer.
+  serviceId: string;
   hourlyRate: string;
   fixedPrice: string;
   ownerWorks: boolean;
@@ -28,7 +30,7 @@ export type TemplateDraft = {
 export const templateFieldNames = [
   "startTime",
   "durationMinutes",
-  "serviceType",
+  "serviceId",
   "hourlyRateCents",
   "fixedPriceCents",
   "ownerWorks",
@@ -36,26 +38,28 @@ export const templateFieldNames = [
   "notes",
 ] as const;
 
-// A new template is regular and done by the owner alone, as most visits
-// are. Its time, hours and rate start blank: a guess would be saved as
-// easily as a choice.
-export function toDraft(template: JobTemplate | null): TemplateDraft {
-  if (template === null) {
-    return {
-      startTime: "",
-      hours: "",
-      serviceType: "regular",
-      hourlyRate: "",
-      fixedPrice: "",
-      ownerWorks: true,
-      helpers: [],
-      notes: "",
-    };
-  }
+// A new template is of the first service on offer and done by the owner
+// alone, as most visits are: the order of the services is the owner's, who
+// puts the usual one first. Its time, hours and rate start blank: a guess
+// would be saved as easily as a choice.
+export function newDraft(services: Service[]): TemplateDraft {
+  return {
+    startTime: "",
+    hours: "",
+    serviceId: services.find((service) => service.active)?.id ?? "",
+    hourlyRate: "",
+    fixedPrice: "",
+    ownerWorks: true,
+    helpers: [],
+    notes: "",
+  };
+}
+
+export function toDraft(template: JobTemplate): TemplateDraft {
   return {
     startTime: template.startTime,
     hours: minutesToHours(template.durationMinutes),
-    serviceType: template.serviceType,
+    serviceId: template.serviceId,
     hourlyRate: centsToDollars(template.hourlyRateCents),
     fixedPrice: optionalCentsToDollars(template.fixedPriceCents),
     ownerWorks: template.ownerWorks,
@@ -71,7 +75,7 @@ export function fromDraft(draft: TemplateDraft): JobTemplate {
   return {
     startTime: draft.startTime,
     durationMinutes: hoursToMinutes(draft.hours),
-    serviceType: draft.serviceType,
+    serviceId: draft.serviceId,
     hourlyRateCents: dollarsToCents(draft.hourlyRate),
     fixedPriceCents: optionalDollarsToCents(draft.fixedPrice),
     ownerWorks: draft.ownerWorks,

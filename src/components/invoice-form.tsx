@@ -24,11 +24,9 @@ import {
   discountKinds,
   fromDraft,
   invoiceFieldNames,
-  itemChoices,
   type DiscountKind,
   type InvoiceDraft,
 } from "@/lib/invoice-draft.ts";
-import { invoiceItems } from "@/lib/invoice-labels.ts";
 
 const discountKindLabels: Record<DiscountKind, string> = {
   none: "No discount",
@@ -45,6 +43,7 @@ const discountKindLabels: Record<DiscountKind, string> = {
 // passes what the last attempt failed with.
 export default function InvoiceForm({
   initial,
+  items,
   subtotalCents,
   submitLabel,
   cancelTo,
@@ -55,6 +54,9 @@ export default function InvoiceForm({
 }: {
   // What the form starts from; what is typed afterwards is its own.
   initial: InvoiceDraft;
+  // What the item is picked from (`usualItems`): the names the services on
+  // offer print.
+  items: string[];
   // What the discount is taken off: the price of the job, or what the
   // fields of the page come to, `null` while that cannot be told.
   subtotalCents: number | null;
@@ -97,6 +99,8 @@ export default function InvoiceForm({
   };
   const formMessage =
     error === null ? null : describeOutsideFields(error, invoiceFieldNames);
+  // None of the usual items: the item is written out.
+  const written = draft.item === "";
   const subtotal =
     subtotalCents === null
       ? "the subtotal"
@@ -136,30 +140,26 @@ export default function InvoiceForm({
           </Field>
         </div>
         {/* An issue goes under the field that is on screen for the item. */}
-        <Field data-invalid={draft.item !== "other" && issues.item.length > 0}>
+        <Field data-invalid={!written && issues.item.length > 0}>
           <FieldLabel htmlFor="item">Item</FieldLabel>
           <NativeSelect
             id="item"
             className="w-full"
-            aria-invalid={draft.item !== "other" && issues.item.length > 0}
+            aria-invalid={!written && issues.item.length > 0}
             value={draft.item}
-            onChange={(event) =>
-              set(
-                "item",
-                itemChoices.find((choice) => choice === event.target.value) ??
-                  draft.item,
-              )
-            }
+            onChange={(event) => set("item", event.target.value)}
           >
-            {itemChoices.map((choice) => (
-              <NativeSelectOption key={choice} value={choice}>
-                {choice === "other" ? "Other…" : invoiceItems[choice]}
+            {items.map((item) => (
+              <NativeSelectOption key={item} value={item}>
+                {item}
               </NativeSelectOption>
             ))}
+            {/* Blank, which no item is. */}
+            <NativeSelectOption value="">Other…</NativeSelectOption>
           </NativeSelect>
-          {draft.item !== "other" && <FieldError errors={issues.item} />}
+          {!written && <FieldError errors={issues.item} />}
         </Field>
-        {draft.item === "other" && (
+        {written && (
           <Field data-invalid={issues.item.length > 0}>
             <FieldLabel htmlFor="otherItem">Other item</FieldLabel>
             <Input

@@ -67,7 +67,7 @@ test("lists the jobs of a day with what each visit needs", async () => {
   expect(morning.getByText("Unit 2")).toBeDefined();
   expect(morning.getByText("Toronto, ON M4B 1B3")).toBeDefined();
   expect(morning.getByText("Key under the mat. Two cats.")).toBeDefined();
-  expect(morning.getByText("Regular")).toBeDefined();
+  expect(morning.getByText("Regular cleaning")).toBeDefined();
   // The owner alone: at the house for the hours of cleaning.
   expect(whoOf("Alice Example")).toEqual(["Owner"]);
   expect(detailOf("Alice Example", "Hours").textContent).toBe("3 h");
@@ -92,7 +92,7 @@ test("lists the jobs of a day with what each visit needs", async () => {
   // Two people: the visit lasts half of its hours of cleaning.
   expect(afternoon.getByText("1:30 p.m. – 2:45 p.m.")).toBeDefined();
   expect(afternoon.getByText("Completed")).toBeDefined();
-  expect(afternoon.getByText("Move-out")).toBeDefined();
+  expect(afternoon.getByText("Move-out cleaning")).toBeDefined();
   // Her usual rate, the job has none for her, for the time at the house.
   expect(whoOf("Bob Sample")).toEqual([
     "Owner",

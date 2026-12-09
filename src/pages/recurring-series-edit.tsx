@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from "react-router";
 import { Temporal } from "temporal-polyfill";
 
 import { describeFailure, isNotFound } from "@/api/client.ts";
-import { helperListQueryOptions, type Helper } from "@/api/helpers.ts";
 import { jobKeys } from "@/api/jobs.ts";
 import {
   deleteSeries,
@@ -19,6 +18,10 @@ import SeriesEditForm from "@/components/series-edit-form.tsx";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format.ts";
 import { repeatsLabel } from "@/lib/series-labels.ts";
+import {
+  useTemplateLists,
+  type TemplateLists,
+} from "@/lib/use-template-lists.ts";
 
 const listPath = "/recurring-series";
 
@@ -34,13 +37,14 @@ export default function RecurringSeriesEditPage() {
 
 function SeriesEdit({ seriesId }: { seriesId: string }) {
   const series = useQuery(seriesQueryOptions(seriesId));
-  // The helpers the visits can be given to.
-  const helpers = useQuery(helperListQueryOptions);
+  // What the visits can be: the services on offer and the helpers they
+  // can be given to.
+  const lists = useTemplateLists();
 
   return (
     <>
       <h1 className="mb-4 font-heading text-xl font-semibold">Edit series</h1>
-      {(series.isPending || (series.isSuccess && helpers.isPending)) && (
+      {(series.isPending || (series.isSuccess && lists.isPending)) && (
         <p className="text-muted-foreground">Loading…</p>
       )}
       {series.isError &&
@@ -62,16 +66,13 @@ function SeriesEdit({ seriesId }: { seriesId: string }) {
             onRetry={() => void series.refetch()}
           />
         ))}
-      {series.isSuccess && helpers.isError && (
-        <RequestFailed
-          error={helpers.error}
-          onRetry={() => void helpers.refetch()}
-        />
+      {series.isSuccess && lists.isError && (
+        <RequestFailed error={lists.error} onRetry={lists.refetch} />
       )}
-      {/* Mounted once both are known: the form copies the series into its
+      {/* Mounted once all are known: the form copies the series into its
           state, and a background refetch must not overwrite what is typed. */}
-      {series.isSuccess && helpers.isSuccess && (
-        <EditForm series={series.data} helpers={helpers.data} />
+      {series.isSuccess && lists.isSuccess && (
+        <EditForm series={series.data} lists={lists.data} />
       )}
     </>
   );
@@ -79,10 +80,10 @@ function SeriesEdit({ seriesId }: { seriesId: string }) {
 
 function EditForm({
   series,
-  helpers,
+  lists,
 }: {
   series: RecurringSeries;
-  helpers: Helper[];
+  lists: TemplateLists;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -135,7 +136,8 @@ function EditForm({
       </div>
       <SeriesEditForm
         series={series}
-        helpers={helpers}
+        services={lists.services}
+        helpers={lists.helpers}
         cancelTo={listPath}
         pending={update.isPending}
         error={update.error}

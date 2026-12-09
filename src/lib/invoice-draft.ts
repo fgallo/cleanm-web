@@ -1,5 +1,5 @@
 import type { Invoice, InvoiceChanges, InvoiceInput } from "@/api/invoices.ts";
-import { serviceTypes, type ServiceType } from "@/api/jobs.ts";
+import type { Service } from "@/api/services.ts";
 import {
   basisPointsToPercent,
   centsToDollars,
@@ -11,13 +11,22 @@ import {
   optionalDollarsToCents,
   percentToBasisPoints,
 } from "@/lib/form.ts";
-import { invoiceItems } from "@/lib/invoice-labels.ts";
 import { hourlyPriceCents } from "@/lib/job-template.ts";
 
-// What the line of an invoice is for: one of the kinds of cleaning, picked
-// so that nothing is typed, or something else, written out.
-export const itemChoices = [...serviceTypes, "other"] as const;
-export type ItemChoice = (typeof itemChoices)[number];
+// What an invoice is usually for: one of the organization's services, by
+// the name it prints, picked so that nothing is typed. They are the
+// services on offer, in the owner's order and each name once. One no longer
+// offered is among them only when the invoice already reads as it
+// (`startsAs`: the item it has, or the service of the job it is for).
+export function usualItems(services: Service[], startsAs: string): string[] {
+  return [
+    ...new Set(
+      services
+        .filter((service) => service.active || service.name === startsAs)
+        .map((service) => service.name),
+    ),
+  ];
+}
 
 // What a discount counts on the form: nothing, dollars or a percentage.
 export const discountKinds = ["none", "amount", "percentage"] as const;
@@ -30,7 +39,9 @@ export type InvoiceDraft = {
   issueDate: string;
   // Blank is due on receipt.
   dueDate: string;
-  item: ItemChoice;
+  // One of the usual items, as it prints, or blank for none of them: the
+  // item is then written out. No service has a blank name.
+  item: string;
   // What the item is when it is none of the usual ones.
   otherItem: string;
   // Blank prints nothing next to the item.
@@ -69,18 +80,29 @@ export const invoiceFieldNames = [
   "fixedPriceCents",
 ] as const;
 
-// A new invoice is issued today and due on receipt, for the kind of
-// cleaning the job is, with no discount: what the API gives one sent with
-// the job alone.
+// The item a form starts with: picked when it reads as one of the usual
+// ones (`items`), written out otherwise.
+function itemOf(
+  item: string,
+  items: string[],
+): Pick<InvoiceDraft, "item" | "otherItem"> {
+  return items.includes(item)
+    ? { item, otherItem: "" }
+    : { item: "", otherItem: item };
+}
+
+// A new invoice is issued today and due on receipt, for the service the job
+// is of (`item`, its name), with no discount: what the API gives one sent
+// with the job alone.
 export function newInvoiceDraft(
-  serviceType: ServiceType,
+  item: string,
+  items: string[],
   today: string,
 ): InvoiceDraft {
   return {
     issueDate: today,
     dueDate: "",
-    item: serviceType,
-    otherItem: "",
+    ...itemOf(item, items),
     description: "",
     discountKind: "none",
     discount: "",
@@ -91,18 +113,14 @@ export function newInvoiceDraft(
 
 // An invoice that exists, as its form starts from it. The item is picked
 // again when it reads as one of the usual ones, and written out otherwise.
-export function toDraft(invoice: Invoice): InvoiceDraft {
-  const usualItem = serviceTypes.find(
-    (serviceType) => invoiceItems[serviceType] === invoice.item,
-  );
+export function toDraft(invoice: Invoice, items: string[]): InvoiceDraft {
   // An amount or a share of nothing is no discount.
   const amountOff = invoice.fixedDiscountCents ?? 0;
   const shareOff = invoice.discountBasisPoints ?? 0;
   return {
     issueDate: invoice.issueDate,
     dueDate: invoice.dueDate ?? "",
-    item: usualItem ?? "other",
-    otherItem: usualItem === undefined ? invoice.item : "",
+    ...itemOf(invoice.item, items),
     description: invoice.description ?? "",
     discountKind:
       amountOff !== 0 ? "amount" : shareOff !== 0 ? "percentage" : "none",
@@ -121,7 +139,7 @@ export function fromDraft(draft: InvoiceDraft): InvoiceInput {
   return {
     issueDate: draft.issueDate,
     dueDate: draft.dueDate === "" ? null : draft.dueDate,
-    item: draft.item === "other" ? draft.otherItem : invoiceItems[draft.item],
+    item: draft.item === "" ? draft.otherItem : draft.item,
     description: emptyAsNull(draft.description),
     // One form of discount at most: the API refuses both.
     fixedDiscountCents:

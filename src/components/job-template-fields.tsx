@@ -1,6 +1,8 @@
+import { Link } from "react-router";
+
 import { issuesFor } from "@/api/client.ts";
 import type { Helper } from "@/api/helpers.ts";
-import { serviceTypes } from "@/api/jobs.ts";
+import type { Service } from "@/api/services.ts";
 import {
   Field,
   FieldDescription,
@@ -16,30 +18,32 @@ import {
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDuration, formatMoney } from "@/lib/format.ts";
-import {
-  ownerLabel,
-  peopleLabel,
-  serviceTypeLabels,
-} from "@/lib/job-labels.ts";
+import { ownerLabel, peopleLabel } from "@/lib/job-labels.ts";
 import {
   hourlyPriceCents,
   teamOf,
   type TemplateDraft,
 } from "@/lib/job-template.ts";
 
-// The fields a job and a recurring series share: when in the day, what kind
-// of cleaning, what it costs and who does it. The form around them keeps the
-// draft and adds what is its own, a day or a rule. Hours and dollars are
-// what is typed here.
+// The fields a job and a recurring series share: when in the day, which of
+// the organization's services, what it costs and who does it. The form
+// around them keeps the draft and adds what is its own, a day or a rule.
+// Hours and dollars are what is typed here.
 export default function JobTemplateFields({
   draft,
   onChange,
+  services,
+  currentServiceId,
   helpers,
   assignedHelperIds,
   error,
 }: {
   draft: TemplateDraft;
   onChange: (draft: TemplateDraft) => void;
+  // In the owner's order, which is the order they are offered in.
+  services: Service[];
+  // The service the job or the series already is of; `null` for a new one.
+  currentServiceId: string | null;
   helpers: Helper[];
   // The helpers the job or the series already has.
   assignedHelperIds: string[];
@@ -73,6 +77,11 @@ export default function JobTemplateFields({
     );
   }
 
+  // Only an active service can be given. The one the job already is of
+  // stays on offer even when inactive, so the form shows what the job is.
+  const offeredServices = services.filter(
+    (service) => service.active || service.id === currentServiceId,
+  );
   // Only active helpers can be assigned. Those already assigned stay on
   // offer even when inactive, so the form shows who does the job.
   const offeredHelpers = helpers.filter(
@@ -84,7 +93,7 @@ export default function JobTemplateFields({
   const issues = {
     startTime: issuesFor(error, "startTime"),
     durationMinutes: issuesFor(error, "durationMinutes"),
-    serviceType: issuesFor(error, "serviceType"),
+    serviceId: issuesFor(error, "serviceId"),
     hourlyRateCents: issuesFor(error, "hourlyRateCents"),
     fixedPriceCents: issuesFor(error, "fixedPriceCents"),
     // About the people as a whole, not about one of the helpers.
@@ -134,30 +143,41 @@ export default function JobTemplateFields({
           <FieldError errors={issues.durationMinutes} />
         </Field>
       </div>
-      <Field data-invalid={issues.serviceType.length > 0}>
-        <FieldLabel htmlFor="serviceType">Service</FieldLabel>
+      <Field data-invalid={issues.serviceId.length > 0}>
+        <FieldLabel htmlFor="serviceId">Service</FieldLabel>
         <NativeSelect
-          id="serviceType"
+          id="serviceId"
           className="w-full"
-          aria-invalid={issues.serviceType.length > 0}
-          value={draft.serviceType}
-          onChange={(event) =>
-            // The value is one of the options below; `find` is what tells
-            // TypeScript so.
-            set(
-              "serviceType",
-              serviceTypes.find((value) => value === event.target.value) ??
-                draft.serviceType,
-            )
+          required
+          aria-invalid={issues.serviceId.length > 0}
+          aria-describedby={
+            offeredServices.length === 0 ? "serviceId-description" : undefined
           }
+          value={draft.serviceId}
+          onChange={(event) => set("serviceId", event.target.value)}
         >
-          {serviceTypes.map((value) => (
-            <NativeSelectOption key={value} value={value}>
-              {serviceTypeLabels[value]}
+          {/* None is picked only while there was none to start from, and
+              `required` stops the form until one is. */}
+          {draft.serviceId === "" && (
+            <NativeSelectOption value="">
+              {offeredServices.length === 0
+                ? "No service on offer"
+                : "Choose a service"}
+            </NativeSelectOption>
+          )}
+          {offeredServices.map((service) => (
+            <NativeSelectOption key={service.id} value={service.id}>
+              {service.active ? service.name : `${service.name} (inactive)`}
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <FieldError errors={issues.serviceType} />
+        {offeredServices.length === 0 && (
+          <FieldDescription id="serviceId-description">
+            The business has no service on offer. Add one under{" "}
+            <Link to="/services">Services</Link> first.
+          </FieldDescription>
+        )}
+        <FieldError errors={issues.serviceId} />
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field data-invalid={issues.hourlyRateCents.length > 0}>

@@ -26,15 +26,10 @@ import {
   formatTime,
 } from "@/lib/format.ts";
 import { paymentMethodsLabel } from "@/lib/invoice-labels.ts";
-import {
-  jobStatusLabels,
-  ownerLabel,
-  peopleLabel,
-  serviceTypeLabels,
-} from "@/lib/job-labels.ts";
+import { jobStatusLabels, ownerLabel, peopleLabel } from "@/lib/job-labels.ts";
 
-// The jobs of one day, each with what the visit needs: where it is, what
-// kind of cleaning, who does it and what it costs.
+// The jobs of one day, each with what the visit needs: where it is, which
+// service, who does it and what it costs.
 export default function DayPage() {
   const { date } = useParams();
   if (date === undefined) {
@@ -180,7 +175,7 @@ function JobCard({ job }: { job: Job }) {
           <p className="mt-1 text-muted-foreground">{job.property.notes}</p>
         )}
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <Detail label="Service">{serviceTypeLabels[job.serviceType]}</Detail>
+          <Detail label="Service">{job.service.name}</Detail>
           <Detail label="Who">
             {!job.ownerWorks && job.helpers.length === 0 ? (
               "Nobody assigned"

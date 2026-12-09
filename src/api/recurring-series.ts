@@ -6,7 +6,6 @@ import {
   toJobTemplate,
   type Job,
   type JobTemplate,
-  type ServiceType,
 } from "./jobs.ts";
 
 // When a series repeats. Exactly one of the two is set: every N weeks, on
@@ -26,7 +25,7 @@ export type RecurringSeries = SeriesRule & {
   endDate: string | null;
   startTime: string;
   durationMinutes: number;
-  serviceType: ServiceType;
+  service: Job["service"];
   hourlyRateCents: number;
   fixedPriceCents: number | null;
   notes: string | null;

@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { describeOutsideFields, issuesFor } from "@/api/client.ts";
 import type { Helper } from "@/api/helpers.ts";
 import type { SeriesInput, SeriesRule } from "@/api/recurring-series.ts";
+import type { Service } from "@/api/services.ts";
 import JobTemplateFields from "@/components/job-template-fields.tsx";
 import OptionalDateInput from "@/components/optional-date-input.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -21,7 +22,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { parseDay } from "@/lib/dates.ts";
-import { fromDraft, templateFieldNames, toDraft } from "@/lib/job-template.ts";
+import { fromDraft, newDraft, templateFieldNames } from "@/lib/job-template.ts";
 import { repeatsLabel } from "@/lib/series-labels.ts";
 
 // The names the API gives these fields in its issues. `propertyId` is the
@@ -46,6 +47,7 @@ const everyMonth = "month";
 // other forms, the page owns the request and passes what the last attempt
 // failed with.
 export default function SeriesForm({
+  services,
   helpers,
   submitLabel,
   cancelTo,
@@ -54,6 +56,7 @@ export default function SeriesForm({
   onSubmit,
   children,
 }: {
+  services: Service[];
   helpers: Helper[];
   submitLabel: string;
   cancelTo: string;
@@ -70,7 +73,7 @@ export default function SeriesForm({
   const [dayOfMonth, setDayOfMonth] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [template, setTemplate] = useState(() => toDraft(null));
+  const [template, setTemplate] = useState(() => newDraft(services));
 
   const monthly = repeats === everyMonth;
   const rule: SeriesRule = monthly
@@ -201,6 +204,8 @@ export default function SeriesForm({
         <JobTemplateFields
           draft={template}
           onChange={setTemplate}
+          services={services}
+          currentServiceId={null}
           helpers={helpers}
           assignedHelperIds={[]}
           error={error}
