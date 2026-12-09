@@ -23,6 +23,9 @@ import PropertyNewPage from "@/pages/property-new.tsx";
 import RecurringSeriesEditPage from "@/pages/recurring-series-edit.tsx";
 import RecurringSeriesNewPage from "@/pages/recurring-series-new.tsx";
 import RecurringSeriesPage from "@/pages/recurring-series.tsx";
+import ServiceEditPage from "@/pages/service-edit.tsx";
+import ServiceNewPage from "@/pages/service-new.tsx";
+import ServicesPage from "@/pages/services.tsx";
 import SignInPage from "@/pages/sign-in.tsx";
 
 // Every route of the client. `/sign-in` is the only public one; the rest
@@ -56,6 +59,12 @@ export default function App() {
           <Route
             path="recurring-series/:seriesId/edit"
             element={<RecurringSeriesEditPage />}
+          />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="services/new" element={<ServiceNewPage />} />
+          <Route
+            path="services/:serviceId/edit"
+            element={<ServiceEditPage />}
           />
           <Route path="clients" element={<ClientsPage />} />
           <Route path="clients/new" element={<ClientNewPage />} />
