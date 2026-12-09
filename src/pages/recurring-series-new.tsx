@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 
 import { clientListQueryOptions, type Client } from "@/api/clients.ts";
-import { helperListQueryOptions, type Helper } from "@/api/helpers.ts";
 import { jobKeys } from "@/api/jobs.ts";
 import {
   createSeries,
@@ -13,13 +12,18 @@ import PropertyChoiceFields from "@/components/property-choice-fields.tsx";
 import RequestFailed from "@/components/request-failed.tsx";
 import SeriesForm from "@/components/series-form.tsx";
 import { usePropertyChoice } from "@/lib/use-property-choice.ts";
+import {
+  useTemplateLists,
+  type TemplateLists,
+} from "@/lib/use-template-lists.ts";
 
 // The visits of a recurring client: a rule and the template of its jobs,
 // which the API then generates ahead of time.
 export default function RecurringSeriesNewPage() {
-  // Who the series can be for, and who can be sent to help.
+  // Who the series can be for, and what its visits can be: the services on
+  // offer and who can be sent to help.
   const clients = useQuery(clientListQueryOptions);
-  const helpers = useQuery(helperListQueryOptions);
+  const lists = useTemplateLists();
 
   return (
     <>
@@ -29,15 +33,12 @@ export default function RecurringSeriesNewPage() {
           error={clients.error}
           onRetry={() => void clients.refetch()}
         />
-      ) : helpers.isError ? (
-        <RequestFailed
-          error={helpers.error}
-          onRetry={() => void helpers.refetch()}
-        />
-      ) : clients.isPending || helpers.isPending ? (
+      ) : lists.isError ? (
+        <RequestFailed error={lists.error} onRetry={lists.refetch} />
+      ) : clients.isPending || lists.isPending ? (
         <p className="text-muted-foreground">Loading…</p>
       ) : (
-        <NewForm clients={clients.data} helpers={helpers.data} />
+        <NewForm clients={clients.data} lists={lists.data} />
       )}
     </>
   );
@@ -45,10 +46,10 @@ export default function RecurringSeriesNewPage() {
 
 function NewForm({
   clients,
-  helpers,
+  lists,
 }: {
   clients: Client[];
-  helpers: Helper[];
+  lists: TemplateLists;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -71,7 +72,8 @@ function NewForm({
 
   return (
     <SeriesForm
-      helpers={helpers}
+      services={lists.services}
+      helpers={lists.helpers}
       submitLabel="Add series"
       cancelTo="/recurring-series"
       pending={create.isPending}

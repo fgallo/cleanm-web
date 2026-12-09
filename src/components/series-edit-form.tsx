@@ -8,6 +8,7 @@ import {
   type RecurringSeries,
   type SeriesChanges,
 } from "@/api/recurring-series.ts";
+import type { Service } from "@/api/services.ts";
 import JobTemplateFields from "@/components/job-template-fields.tsx";
 import OptionalDateInput from "@/components/optional-date-input.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -30,6 +31,7 @@ const fields = ["endDate", ...templateFieldNames] as const;
 // with.
 export default function SeriesEditForm({
   series,
+  services,
   helpers,
   cancelTo,
   pending,
@@ -37,6 +39,7 @@ export default function SeriesEditForm({
   onSubmit,
 }: {
   series: RecurringSeries;
+  services: Service[];
   helpers: Helper[];
   cancelTo: string;
   pending: boolean;
@@ -82,6 +85,8 @@ export default function SeriesEditForm({
         <JobTemplateFields
           draft={template}
           onChange={setTemplate}
+          services={services}
+          currentServiceId={initial.serviceId}
           helpers={helpers}
           assignedHelperIds={initial.helpers.map(
             (assignment) => assignment.helperId,

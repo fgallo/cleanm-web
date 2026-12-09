@@ -6,6 +6,7 @@ import {
   apiError,
   json,
   mockApi,
+  networkFailure,
   routes,
   validationError,
 } from "@/test/api.ts";
@@ -14,6 +15,9 @@ import {
   aliceVisit,
   bobInvoice,
   bobVisit,
+  moveInCleaning,
+  serviceOf,
+  services,
   session,
   summaryOf,
 } from "@/test/fixtures.ts";
@@ -43,15 +47,24 @@ function valueOf(label: string): string {
   return screen.getByLabelText<Control>(label).value;
 }
 
+function optionsOf(label: string): (string | null)[] {
+  return Array.from(
+    screen.getByLabelText<HTMLSelectElement>(label).options,
+    (option) => option.textContent,
+  );
+}
+
 function generate() {
   fireEvent.click(screen.getByRole("button", { name: "Generate invoice" }));
 }
 
-// Alice's visit alone, as the page of its invoice asks for it.
+// Alice's visit alone, as the page of its invoice asks for it, with the
+// services its item is picked from.
 function aliceVisitRoutes() {
   return {
     "GET /auth/me": () => json(200, session),
     [`GET /jobs/${aliceVisit.id}`]: () => json(200, aliceVisit),
+    "GET /services": () => json(200, services),
   };
 }
 
@@ -68,6 +81,7 @@ test("generates the invoice of a job from its day, with a percentage off", async
         json(200, [generated ? invoiced : aliceVisit, bobVisit]),
       [`GET /jobs/${aliceVisit.id}`]: () =>
         json(200, generated ? invoiced : aliceVisit),
+      "GET /services": () => json(200, services),
       "POST /invoices": () => {
         generated = true;
         return json(201, aliceInvoice);
@@ -94,17 +108,12 @@ test("generates the invoice of a job from its day, with a percentage off", async
   // It starts as the API would make it from the job alone.
   expect(valueOf("Issue date")).toBe("2026-11-17");
   expect(valueOf("Due date")).toBe("");
-  // The item is the kind of cleaning the job is, picked and not typed.
-  expect(valueOf("Item")).toBe("regular");
-  expect(
-    Array.from(
-      screen.getByLabelText<HTMLSelectElement>("Item").options,
-      (option) => option.textContent,
-    ),
-  ).toEqual([
+  // The item is the service the job is of, picked and not typed, among
+  // the services on offer.
+  expect(valueOf("Item")).toBe("Regular cleaning");
+  expect(optionsOf("Item")).toEqual([
     "Regular cleaning",
     "Deep cleaning",
-    "Move-in cleaning",
     "Move-out cleaning",
     "Other…",
   ]);
@@ -204,7 +213,7 @@ test("forgets a discount that was typed once none is chosen", async () => {
 
   await screen.findByLabelText("Issue date");
   fill("Issue date", "2026-11-20");
-  fill("Item", "deep");
+  fill("Item", "Deep cleaning");
   fill("Discount", "amount");
   fill("Amount off", "20");
   fill("Discount description", "Referral");
@@ -236,7 +245,8 @@ test("writes out an item that is none of the usual ones", async () => {
   renderApp({ route: newInvoicePath });
 
   await screen.findByLabelText("Issue date");
-  fill("Item", "other");
+  // "Other…", the one choice that is no service.
+  fill("Item", "");
   generate();
 
   // Nothing to print yet: the browser refuses the form, and a request
@@ -255,6 +265,59 @@ test("writes out an item that is none of the usual ones", async () => {
     item: "Oven and fridge",
     description: null,
   });
+});
+
+test("offers the service of the job as the item once it is no longer offered", async () => {
+  // Move-in cleanings are no longer offered; the visit that was one still
+  // is, and that is what its invoice is for.
+  const movedIn: Job = { ...aliceVisit, service: serviceOf(moveInCleaning) };
+  const requests = mockApi(
+    routes({
+      ...aliceVisitRoutes(),
+      [`GET /jobs/${aliceVisit.id}`]: () => json(200, movedIn),
+      "POST /invoices": () => json(201, aliceInvoice),
+      [`GET /invoices/${aliceInvoice.id}`]: () => json(200, aliceInvoice),
+    }),
+  );
+  renderApp({ route: newInvoicePath });
+
+  await screen.findByLabelText("Issue date");
+  expect(valueOf("Item")).toBe("Move-in cleaning");
+  expect(optionsOf("Item")).toEqual([
+    "Regular cleaning",
+    "Deep cleaning",
+    "Move-in cleaning",
+    "Move-out cleaning",
+    "Other…",
+  ]);
+  generate();
+
+  await screen.findByRole("heading", { name: "Invoice #13" });
+  expect(requests.find((r) => r.method === "POST")?.body).toMatchObject({
+    item: "Move-in cleaning",
+  });
+});
+
+test("offers to try again when the services fail to load", async () => {
+  let failing = true;
+  mockApi(
+    routes({
+      ...aliceVisitRoutes(),
+      "GET /services": () => (failing ? networkFailure() : json(200, services)),
+    }),
+  );
+  renderApp({ route: newInvoicePath });
+
+  // No form without what its item is picked from.
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Could not reach the API",
+  );
+  expect(screen.queryByLabelText("Issue date")).toBeNull();
+  failing = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await screen.findByLabelText("Issue date");
+  expect(valueOf("Item")).toBe("Regular cleaning");
 });
 
 test("asks how much the discount is before anything is sent", async () => {

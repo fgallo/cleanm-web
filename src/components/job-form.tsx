@@ -9,6 +9,7 @@ import {
   type Job,
   type JobInput,
 } from "@/api/jobs.ts";
+import type { Service } from "@/api/services.ts";
 import JobTemplateFields from "@/components/job-template-fields.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -23,7 +24,12 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { jobStatusLabels } from "@/lib/job-labels.ts";
-import { fromDraft, templateFieldNames, toDraft } from "@/lib/job-template.ts";
+import {
+  fromDraft,
+  newDraft,
+  templateFieldNames,
+  toDraft,
+} from "@/lib/job-template.ts";
 
 // The names the API gives these fields in its issues. `propertyId` is the
 // field a page adds for a new job, through `children`.
@@ -41,6 +47,7 @@ const fields = [
 export default function JobForm({
   job,
   defaultDate,
+  services,
   helpers,
   submitLabel,
   cancelTo,
@@ -52,6 +59,7 @@ export default function JobForm({
   job?: Job;
   // The day (YYYY-MM-DD) a new job is offered on.
   defaultDate?: string;
+  services: Service[];
   helpers: Helper[];
   submitLabel: string;
   cancelTo: string;
@@ -68,7 +76,9 @@ export default function JobForm({
   const [scheduledDate, setScheduledDate] = useState(
     initial?.scheduledDate ?? defaultDate ?? "",
   );
-  const [template, setTemplate] = useState(() => toDraft(initial));
+  const [template, setTemplate] = useState(() =>
+    initial === null ? newDraft(services) : toDraft(initial),
+  );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -125,6 +135,8 @@ export default function JobForm({
         <JobTemplateFields
           draft={template}
           onChange={setTemplate}
+          services={services}
+          currentServiceId={initial?.serviceId ?? null}
           helpers={helpers}
           assignedHelperIds={
             initial?.helpers.map((assignment) => assignment.helperId) ?? []

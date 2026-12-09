@@ -11,6 +11,7 @@ import {
   type InvoiceInput,
 } from "@/api/invoices.ts";
 import { jobKeys } from "@/api/jobs.ts";
+import { serviceListQueryOptions, type Service } from "@/api/services.ts";
 import InvoiceForm from "@/components/invoice-form.tsx";
 import InvoicePricingFields from "@/components/invoice-pricing-fields.tsx";
 import RequestFailed from "@/components/request-failed.tsx";
@@ -19,6 +20,7 @@ import {
   subtotalCents,
   toDraft,
   toPricingDraft,
+  usualItems,
 } from "@/lib/invoice-draft.ts";
 
 // The invoice itself is what the owner edits: its dates, its line, what it
@@ -60,13 +62,11 @@ function InvoiceEdit({ invoiceId }: { invoiceId: string }) {
             onRetry={() => void invoice.refetch()}
           />
         ))}
-      {/* Mounted once the invoice is known: the form copies it into its
-          state, and a background refetch must not overwrite what is typed. */}
       {invoice.isSuccess &&
         (invoice.data.locked ? (
           <Closed invoice={invoice.data} />
         ) : (
-          <EditForm invoice={invoice.data} />
+          <EditInvoice invoice={invoice.data} />
         ))}
     </>
   );
@@ -93,10 +93,42 @@ function Closed({ invoice }: { invoice: Invoice }) {
   );
 }
 
-function EditForm({ invoice }: { invoice: Invoice }) {
+// The services are what the item is picked from, asked for only once the
+// invoice gets a form.
+function EditInvoice({ invoice }: { invoice: Invoice }) {
+  const services = useQuery(serviceListQueryOptions);
+
+  return (
+    <>
+      {services.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {services.isError && (
+        <RequestFailed
+          error={services.error}
+          onRetry={() => void services.refetch()}
+        />
+      )}
+      {/* Mounted once both are known: the form copies the invoice into its
+          state, and a background refetch must not overwrite what is typed. */}
+      {services.isSuccess && (
+        <EditForm invoice={invoice} services={services.data} />
+      )}
+    </>
+  );
+}
+
+function EditForm({
+  invoice,
+  services,
+}: {
+  invoice: Invoice;
+  services: Service[];
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const invoicePath = `/invoices/${invoice.id}`;
+  // As the services are when the form starts: a background refetch must not
+  // take away the item that is picked.
+  const [items] = useState(() => usualItems(services, invoice.item));
   // Kept here and not by the form: the form needs what these fields come
   // to, since the discount is taken off it.
   const [pricing, setPricing] = useState(() => toPricingDraft(invoice));
@@ -129,7 +161,8 @@ function EditForm({ invoice }: { invoice: Invoice }) {
         </p>
       </div>
       <InvoiceForm
-        initial={toDraft(invoice)}
+        initial={toDraft(invoice, items)}
+        items={items}
         subtotalCents={subtotalCents(pricing)}
         submitLabel="Save changes"
         cancelTo={invoicePath}

@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 
-import { teamOf } from "./job-template.ts";
+import { newDraft, teamOf } from "./job-template.ts";
+import {
+  deepCleaning,
+  moveInCleaning,
+  regularCleaning,
+  services,
+} from "@/test/fixtures.ts";
 
 const carla = { helperId: "carla", hourlyRate: "" };
 const dan = { helperId: "dan", hourlyRate: "25" };
@@ -50,4 +56,17 @@ test("knows no time at the house before there are hours", () => {
     people: 2,
     onSiteMinutes: null,
   });
+});
+
+test("starts a new template as the first service on offer", () => {
+  expect(newDraft(services).serviceId).toBe(regularCleaning.id);
+  // The first of the list is no longer offered.
+  expect(
+    newDraft([moveInCleaning, deepCleaning, regularCleaning]).serviceId,
+  ).toBe(deepCleaning.id);
+});
+
+test("starts a new template with no service while none is on offer", () => {
+  expect(newDraft([]).serviceId).toBe("");
+  expect(newDraft([moveInCleaning]).serviceId).toBe("");
 });

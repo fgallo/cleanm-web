@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Temporal } from "temporal-polyfill";
 
@@ -10,11 +11,12 @@ import {
   type InvoiceInput,
 } from "@/api/invoices.ts";
 import { jobKeys, jobQueryOptions, type Job } from "@/api/jobs.ts";
+import { serviceListQueryOptions, type Service } from "@/api/services.ts";
 import { useSession } from "@/auth/session-context.ts";
 import InvoiceForm from "@/components/invoice-form.tsx";
 import RequestFailed from "@/components/request-failed.tsx";
 import { formatDay, formatHours, formatMoney } from "@/lib/format.ts";
-import { newInvoiceDraft } from "@/lib/invoice-draft.ts";
+import { newInvoiceDraft, usualItems } from "@/lib/invoice-draft.ts";
 import { jobStatusLabels } from "@/lib/job-labels.ts";
 
 // The invoice of one job, before it exists: generating it takes a number
@@ -53,7 +55,7 @@ function InvoiceNew({ jobId }: { jobId: string }) {
         ))}
       {job.isSuccess &&
         (canBeInvoiced(job.data) ? (
-          <NewForm job={job.data} />
+          <NewInvoice job={job.data} />
         ) : (
           <NotInvoiced job={job.data} />
         ))}
@@ -95,10 +97,33 @@ function NotInvoiced({ job }: { job: Job }) {
   );
 }
 
-function NewForm({ job }: { job: Job }) {
+// The services are what the item is picked from, asked for only once the
+// job gets a form.
+function NewInvoice({ job }: { job: Job }) {
+  const services = useQuery(serviceListQueryOptions);
+
+  return (
+    <>
+      {services.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {services.isError && (
+        <RequestFailed
+          error={services.error}
+          onRetry={() => void services.refetch()}
+        />
+      )}
+      {/* Mounted once they are known: the form copies what it starts from. */}
+      {services.isSuccess && <NewForm job={job} services={services.data} />}
+    </>
+  );
+}
+
+function NewForm({ job, services }: { job: Job; services: Service[] }) {
   const { organization } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // As the services are when the form starts: a background refetch must not
+  // take away the item that is picked.
+  const [items] = useState(() => usualItems(services, job.service.name));
 
   const create = useMutation({
     mutationFn: (input: InvoiceInput) =>
@@ -136,9 +161,11 @@ function NewForm({ job }: { job: Job }) {
         // Issued today, which is a day where the organization is, not
         // where the browser is.
         initial={newInvoiceDraft(
-          job.serviceType,
+          job.service.name,
+          items,
           Temporal.Now.plainDateISO(organization.timezone).toString(),
         )}
+        items={items}
         subtotalCents={job.priceCents}
         submitLabel="Generate invoice"
         cancelTo={`/calendar/${job.scheduledDate}`}

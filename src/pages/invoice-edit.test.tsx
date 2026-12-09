@@ -13,6 +13,7 @@ import {
   aliceInvoice,
   bobInvoice,
   bobVisit,
+  services,
   session,
   summaryOf,
 } from "@/test/fixtures.ts";
@@ -41,11 +42,13 @@ function amountOf(label: string): string | null | undefined {
 const bobPath = `/invoices/${bobInvoice.id}`;
 const alicePath = `/invoices/${aliceInvoice.id}`;
 
-// One invoice, as its page and its form ask for it.
+// One invoice, as its page and its form ask for it, with the services its
+// item is picked from.
 function invoiceRoutes(invoice: Invoice) {
   return {
     "GET /auth/me": () => json(200, session),
     [`GET /invoices/${invoice.id}`]: () => json(200, invoice),
+    "GET /services": () => json(200, services),
   };
 }
 
@@ -66,6 +69,7 @@ test("edits an invoice and sends only what changed", async () => {
     routes({
       "GET /auth/me": () => json(200, session),
       [`GET ${bobPath}`]: () => json(200, saved ? cheaper : bobInvoice),
+      "GET /services": () => json(200, services),
       [`PATCH ${bobPath}`]: () => {
         saved = true;
         return json(200, cheaper);
@@ -82,8 +86,8 @@ test("edits an invoice and sends only what changed", async () => {
   // The form starts from the invoice, in hours and dollars.
   expect(valueOf("Issue date")).toBe("2026-11-17");
   expect(valueOf("Due date")).toBe("");
-  // An item that reads as a kind of cleaning is picked again, not typed.
-  expect(valueOf("Item")).toBe("move_out");
+  // An item that reads as one of the services is picked again, not typed.
+  expect(valueOf("Item")).toBe("Move-out cleaning");
   expect(screen.queryByLabelText("Other item")).toBeNull();
   expect(valueOf("Description")).toBe("");
   expect(valueOf("Service date")).toBe("2026-11-17");
@@ -138,6 +142,7 @@ test("says on the day of the visit what its invoice has to receive now", async (
           saved ? { ...bobVisit, invoice: summaryOf(cheaper) } : bobVisit,
         ]),
       [`GET ${bobPath}`]: () => json(200, saved ? cheaper : bobInvoice),
+      "GET /services": () => json(200, services),
       [`PATCH ${bobPath}`]: () => {
         saved = true;
         return json(200, cheaper);
@@ -170,7 +175,7 @@ test("says on the day of the visit what its invoice has to receive now", async (
 });
 
 test("takes the discount off what the hours and the rate come to", async () => {
-  // Generated for something that is no kind of cleaning, with 10% off.
+  // Generated for something that is none of the services, with 10% off.
   const custom: Invoice = { ...aliceInvoice, item: "Oven and fridge" };
   const requests = mockApi(
     routes({
@@ -181,8 +186,8 @@ test("takes the discount off what the hours and the rate come to", async () => {
   renderApp({ route: `${alicePath}/edit` });
 
   await screen.findByLabelText("Issue date");
-  // An item of its own is written out.
-  expect(valueOf("Item")).toBe("other");
+  // An item of its own is written out: "Other…" is picked.
+  expect(valueOf("Item")).toBe("");
   expect(valueOf("Other item")).toBe("Oven and fridge");
   expect(valueOf("Hours")).toBe("3");
   expect(valueOf("Hourly rate")).toBe("45.00");
@@ -219,7 +224,7 @@ test("takes the discount off what the hours and the rate come to", async () => {
   expect(screen.getByLabelText("Amount off").getAttribute("max")).toBeNull();
   fill("Hours", "4");
   fill("Amount off", "20");
-  fill("Item", "deep");
+  fill("Item", "Deep cleaning");
   save();
 
   await screen.findByRole("heading", { name: "Invoice #13" });

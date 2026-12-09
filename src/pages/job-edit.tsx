@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { isNotFound } from "@/api/client.ts";
-import { helperListQueryOptions, type Helper } from "@/api/helpers.ts";
 import {
   jobKeys,
   jobQueryOptions,
@@ -12,6 +11,10 @@ import {
 } from "@/api/jobs.ts";
 import JobForm from "@/components/job-form.tsx";
 import RequestFailed from "@/components/request-failed.tsx";
+import {
+  useTemplateLists,
+  type TemplateLists,
+} from "@/lib/use-template-lists.ts";
 
 export default function JobEditPage() {
   const { jobId } = useParams();
@@ -23,13 +26,14 @@ export default function JobEditPage() {
 
 function JobEdit({ jobId }: { jobId: string }) {
   const job = useQuery(jobQueryOptions(jobId));
-  // The helpers the job can be given to.
-  const helpers = useQuery(helperListQueryOptions);
+  // What the job can be: the services on offer and the helpers it can be
+  // given to.
+  const lists = useTemplateLists();
 
   return (
     <>
       <h1 className="mb-4 font-heading text-xl font-semibold">Edit job</h1>
-      {(job.isPending || (job.isSuccess && helpers.isPending)) && (
+      {(job.isPending || (job.isSuccess && lists.isPending)) && (
         <p className="text-muted-foreground">Loading…</p>
       )}
       {job.isError &&
@@ -48,22 +52,19 @@ function JobEdit({ jobId }: { jobId: string }) {
         ) : (
           <RequestFailed error={job.error} onRetry={() => void job.refetch()} />
         ))}
-      {job.isSuccess && helpers.isError && (
-        <RequestFailed
-          error={helpers.error}
-          onRetry={() => void helpers.refetch()}
-        />
+      {job.isSuccess && lists.isError && (
+        <RequestFailed error={lists.error} onRetry={lists.refetch} />
       )}
-      {/* Mounted once both are known: the form copies the job into its
+      {/* Mounted once all are known: the form copies the job into its
           state, and a background refetch must not overwrite what is typed. */}
-      {job.isSuccess && helpers.isSuccess && (
-        <EditForm job={job.data} helpers={helpers.data} />
+      {job.isSuccess && lists.isSuccess && (
+        <EditForm job={job.data} lists={lists.data} />
       )}
     </>
   );
 }
 
-function EditForm({ job, helpers }: { job: Job; helpers: Helper[] }) {
+function EditForm({ job, lists }: { job: Job; lists: TemplateLists }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -104,7 +105,8 @@ function EditForm({ job, helpers }: { job: Job; helpers: Helper[] }) {
       </div>
       <JobForm
         job={job}
-        helpers={helpers}
+        services={lists.services}
+        helpers={lists.helpers}
         submitLabel="Save changes"
         cancelTo={`/calendar/${job.scheduledDate}`}
         pending={update.isPending}

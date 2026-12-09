@@ -3,9 +3,6 @@ import { queryOptions } from "@tanstack/react-query";
 import { get, patch, post } from "./client.ts";
 import type { InvoiceSummary } from "./invoices.ts";
 
-export const serviceTypes = ["regular", "deep", "move_in", "move_out"] as const;
-export type ServiceType = (typeof serviceTypes)[number];
-
 export const jobStatuses = [
   "estimated",
   "scheduled",
@@ -40,7 +37,8 @@ export type Job = {
   // The hours of cleaning, which is what the client pays for. How long the
   // job takes at the house is `onSiteMinutes`.
   durationMinutes: number;
-  serviceType: ServiceType;
+  // One of the organization's services, by the name it has now.
+  service: { id: string; name: string };
   status: JobStatus;
   hourlyRateCents: number;
   // An agreed price; when null, `priceCents` is hourly rate x duration.
@@ -83,7 +81,9 @@ export type JobTemplate = {
   // seconds.
   startTime: string;
   durationMinutes: number;
-  serviceType: ServiceType;
+  // One of the organization's services. The API takes an active one, or
+  // the one the job already is of.
+  serviceId: string;
   hourlyRateCents: number;
   // `null` charges the hourly rate x the duration.
   fixedPriceCents: number | null;
@@ -143,7 +143,7 @@ export function toJobTemplate(
     Job,
     | "startTime"
     | "durationMinutes"
-    | "serviceType"
+    | "service"
     | "hourlyRateCents"
     | "fixedPriceCents"
     | "ownerWorks"
@@ -154,7 +154,7 @@ export function toJobTemplate(
   return {
     startTime: source.startTime.slice(0, 5),
     durationMinutes: source.durationMinutes,
-    serviceType: source.serviceType,
+    serviceId: source.service.id,
     hourlyRateCents: source.hourlyRateCents,
     fixedPriceCents: source.fixedPriceCents,
     ownerWorks: source.ownerWorks,
