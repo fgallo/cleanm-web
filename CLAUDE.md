@@ -59,6 +59,16 @@ cookie, so every request to the API is sent with credentials. API conventions
   form (`src/components/series-form.tsx`) the rule and the days it runs
   between. `updateJob` in `src/api/jobs.ts` sends only the fields that
   changed (`changedFields`).
+- The service of a job or a series is one of the organization's own
+  (`src/api/services.ts`): sent as `serviceId`, and answered as `service`,
+  its id and the name it has now. The template picks it from the list: the
+  active services, in the owner's order, and the one the job already is of,
+  marked inactive when it is. A new template starts as the first on offer
+  (`newDraft` in `src/lib/job-template.ts`), which is what the order is
+  for; with none on offer the field stays empty, says where one is added
+  and stops the form. The pages of those forms wait for the two lists the
+  template picks from, the services and the helpers, as one
+  (`useTemplateLists` in `src/lib/use-template-lists.ts`).
 - Who does a job is the owner or not (`ownerWorks`) and any number of
   helpers (`helpers`), each a box to tick: the active helpers, and any the
   job already has. The hours are hours of cleaning, shared by those people.
@@ -145,18 +155,22 @@ cookie, so every request to the API is sent with credentials. API conventions
   invoice yet), and the page says why for any other. The form
   (`src/components/invoice-form.tsx`) has what the owner decides: the dates,
   the item, a discount and the notes; the price is the job's. As little as
-  possible is typed: the item is picked from the kinds of cleaning
-  (`invoiceItems` in `src/lib/invoice-labels.ts`, sent as the text they
-  print) and written out only for "Other…", and the description next to it
-  is optional. A discount is one number and what it counts, dollars or a
-  percentage (`InvoiceDraft` in `src/lib/invoice-draft.ts`), sent as
+  possible is typed: the item is picked from the services on offer, by the
+  name each prints (`usualItems` in `src/lib/invoice-draft.ts`, sent as
+  that text, since an invoice keeps its own copy) and written out only for
+  "Other…", and the description next to it is optional. A service no longer
+  offered is among them only for the invoice that already reads as it. A
+  discount is one number and what it counts, dollars or a percentage
+  (`InvoiceDraft` in `src/lib/invoice-draft.ts`), sent as
   `fixedDiscountCents` or `discountBasisPoints`, never both. The form starts
   as the API would make the invoice from the job alone: issued today in the
-  organization's time zone, for the kind of cleaning the job is.
+  organization's time zone, for the service the job is of. The page asks
+  for the services only once the job gets a form.
 - `src/pages/invoice-edit.tsx` (`/invoices/:invoiceId/edit`): the same form
   for an invoice that exists, started from it (`toDraft`, which picks the
-  item again when it reads as a kind of cleaning). An invoice also lets what
-  it copied from the job be corrected, the day of the visit and the pricing:
+  item again when it reads as one of those services, and writes it out
+  when none is named so any more). An invoice also lets what it copied from
+  the job be corrected, the day of the visit and the pricing:
   the page keeps those (`PricingDraft`,
   `src/components/invoice-pricing-fields.tsx`) and puts them inside the form
   through `children`, because the discount is taken off what they come to
@@ -197,12 +211,25 @@ cookie, so every request to the API is sent with credentials. API conventions
   day. The pages that generate, change or delete an invoice, and what
   changes its payments, ask for these lists again (`invoiceKeys.ranges()`),
   not for the invoice that was deleted, which its page still reads.
+- `src/pages/services.tsx` (`/services`): what the business offers, where
+  "Services" on the menu leads, until the organization has a page of
+  settings to hold it. The list is in the owner's order, with those no
+  longer offered. A service is moved up or down in place: the API takes
+  the order whole (`orderServices`, every id, in the order wanted) and
+  answers the list, which is shown as it comes; a refusal means the list
+  on screen was not the API's any more, so it is asked for again. A
+  service is added (`src/pages/service-new.tsx`, at the end of the list)
+  and renamed or deactivated (`src/pages/service-edit.tsx`) with one form
+  (`src/components/service-form.tsx`); none is deleted, as with helpers.
+  Jobs and series carry the name of their service, so saving one asks for
+  their lists again and drops every job cached on its own: the form of an
+  invoice starts from that name.
 - `src/lib/`: what pages share that is not a component. `format.ts` is how
   money, hours, a length of time, percentages, days and times read on screen
   (`en-CA` and CAD, like the API's invoice PDF, until the organization has a
   locale); `dates.ts` reads a day or a month from a URL (`parseDay`,
-  `parseMonth`); `job-labels.ts` names the API's service types and statuses
-  and who does a job (`teamNames`);
+  `parseMonth`); `job-labels.ts` names the API's job statuses and who does
+  a job (`teamNames`);
   `series-labels.ts` says how the rule of a series reads (`repeatsLabel`).
 - `src/auth/`: `RequireSession`, the layout route around every signed-in page
   (`GET /auth/me`, redirect to `/sign-in`), and `useSession()`.
