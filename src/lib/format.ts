@@ -68,6 +68,14 @@ export function formatMonth(month: Temporal.PlainYearMonth): string {
     .toLocaleString(locale, { year: "numeric", month: "long" });
 }
 
+// "November": a month where the year is already said, as in a list of the
+// months of one.
+export function formatMonthName(month: Temporal.PlainYearMonth): string {
+  return month
+    .toPlainDate({ day: 1 })
+    .toLocaleString(locale, { month: "long" });
+}
+
 // "Tuesday".
 export function formatWeekday(day: Temporal.PlainDate): string {
   return day.toLocaleString(locale, { weekday: "long" });

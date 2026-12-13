@@ -29,6 +29,12 @@ export function parseMonth(value: string): Temporal.PlainYearMonth | null {
   }
 }
 
+// A year written as YYYY, the way a URL carries it, or `null` when the text
+// is not four digits ("26", "2026-11").
+export function parseYear(value: string): number | null {
+  return /^\d{4}$/.test(value) ? Number(value) : null;
+}
+
 // A month as the API takes a range of days: its first and its last, both
 // included.
 export function monthRange(month: Temporal.PlainYearMonth): DateRange {
