@@ -5,6 +5,7 @@ import type { Invoice, InvoiceSummary } from "@/api/invoices.ts";
 import type { Job } from "@/api/jobs.ts";
 import type { Property } from "@/api/properties.ts";
 import type { RecurringSeries } from "@/api/recurring-series.ts";
+import type { MonthRevenue, Revenue } from "@/api/revenue.ts";
 import type { Service } from "@/api/services.ts";
 
 // Invented, like the API's seed data.
@@ -457,3 +458,40 @@ export const aliceInvoice: Invoice = {
   createdAt: "2026-11-18T02:00:00.000Z",
   updatedAt: "2026-11-18T02:00:00.000Z",
 };
+
+// The answer of GET /revenue for a year where nothing happened but what is
+// given, by month ("2026-11").
+export function revenueOf(
+  year: number,
+  months: Record<string, Partial<Omit<MonthRevenue, "month">>> = {},
+): Revenue {
+  return {
+    year,
+    months: Array.from({ length: 12 }, (_, index) => {
+      const month = `${String(year)}-${String(index + 1).padStart(2, "0")}`;
+      return {
+        month,
+        invoicedCents: 0,
+        paidCents: 0,
+        outstandingCents: 0,
+        uninvoicedCents: 0,
+        receivedCents: 0,
+        ...months[month],
+      };
+    }),
+  };
+}
+
+// October was invoiced $180.00 and paid in full, half of it only in
+// November. November is the two invoices above, with half of Bob's paid.
+// December has a completed job waiting for its invoice.
+export const revenue2026: Revenue = revenueOf(2026, {
+  "2026-10": { invoicedCents: 18000, paidCents: 18000, receivedCents: 9000 },
+  "2026-11": {
+    invoicedCents: 36330,
+    paidCents: 11300,
+    outstandingCents: 25030,
+    receivedCents: 20300,
+  },
+  "2026-12": { uninvoicedCents: 13500 },
+});
