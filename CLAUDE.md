@@ -211,6 +211,20 @@ cookie, so every request to the API is sent with credentials. API conventions
   day. The pages that generate, change or delete an invoice, and what
   changes its payments, ask for these lists again (`invoiceKeys.ranges()`),
   not for the invoice that was deleted, which its page still reads.
+- `src/pages/revenue.tsx` (`/revenue?year=YYYY`): what a year came to,
+  month by month, where "Revenue" on the menu leads. The year is in the
+  address, as the month of the invoices is (`parseYear` in
+  `src/lib/dates.ts`); without one, or with one the API has no answer for
+  (`revenueYears` in `src/api/revenue.ts`), it is the year the organization
+  is in. The API counts on two bases and the page shows both: the invoices
+  issued in the month (invoiced, paid, outstanding) and the payments dated
+  in it (received), with the completed jobs that have no invoice yet. The
+  columns are described once (`columns`), for the header, the months and
+  the total. A month leads to its invoices, and work not invoiced to the
+  calendar of its month. Every invoice, payment and completed job changes
+  these amounts, so the answer is not kept once the page is left
+  (`gcTime: 0` in `revenueQueryOptions`): the page asks again each time it
+  opens, and no page that changes one of those marks it stale.
 - `src/pages/services.tsx` (`/services`): what the business offers, where
   "Services" on the menu leads, until the organization has a page of
   settings to hold it. The list is in the owner's order, with those no
@@ -227,9 +241,9 @@ cookie, so every request to the API is sent with credentials. API conventions
 - `src/lib/`: what pages share that is not a component. `format.ts` is how
   money, hours, a length of time, percentages, days and times read on screen
   (`en-CA` and CAD, like the API's invoice PDF, until the organization has a
-  locale); `dates.ts` reads a day or a month from a URL (`parseDay`,
-  `parseMonth`); `job-labels.ts` names the API's job statuses and who does
-  a job (`teamNames`);
+  locale); `dates.ts` reads a day, a month or a year from a URL
+  (`parseDay`, `parseMonth`, `parseYear`); `job-labels.ts` names the API's
+  job statuses and who does a job (`teamNames`);
   `series-labels.ts` says how the rule of a series reads (`repeatsLabel`).
 - `src/auth/`: `RequireSession`, the layout route around every signed-in page
   (`GET /auth/me`, redirect to `/sign-in`), and `useSession()`.
