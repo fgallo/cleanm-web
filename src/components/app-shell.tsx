@@ -39,6 +39,9 @@ export default function AppShell() {
             <NavLink to="/invoices" className={navLinkClass}>
               Invoices
             </NavLink>
+            <NavLink to="/revenue" className={navLinkClass}>
+              Revenue
+            </NavLink>
             <NavLink to="/clients" className={navLinkClass}>
               Clients
             </NavLink>

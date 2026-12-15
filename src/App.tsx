@@ -23,6 +23,7 @@ import PropertyNewPage from "@/pages/property-new.tsx";
 import RecurringSeriesEditPage from "@/pages/recurring-series-edit.tsx";
 import RecurringSeriesNewPage from "@/pages/recurring-series-new.tsx";
 import RecurringSeriesPage from "@/pages/recurring-series.tsx";
+import RevenuePage from "@/pages/revenue.tsx";
 import ServiceEditPage from "@/pages/service-edit.tsx";
 import ServiceNewPage from "@/pages/service-new.tsx";
 import ServicesPage from "@/pages/services.tsx";
@@ -60,6 +61,7 @@ export default function App() {
             path="recurring-series/:seriesId/edit"
             element={<RecurringSeriesEditPage />}
           />
+          <Route path="revenue" element={<RevenuePage />} />
           <Route path="services" element={<ServicesPage />} />
           <Route path="services/new" element={<ServiceNewPage />} />
           <Route
