@@ -1,6 +1,12 @@
 import { assert, expect, test } from "vitest";
 
-import { ApiError, describeOutsideFields, get, post } from "./client.ts";
+import {
+  ApiError,
+  describeOutsideFields,
+  get,
+  post,
+  putFile,
+} from "./client.ts";
 import { apiError, json, mockApi, noContent } from "@/test/api.ts";
 
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
@@ -25,12 +31,30 @@ test("sends JSON to the API's origin with the session cookie", async () => {
       url: "http://api.test/auth/login",
       path: "/auth/login",
       credentials: "include",
+      contentType: "application/json",
       body: {
         email: "ana@example.com",
         password: "correct horse battery staple",
       },
     },
   ]);
+});
+
+test("sends a file as it is, under its own type", async () => {
+  const requests = mockApi(() => json(200, { ok: true }));
+  const file = new File(["not really a picture"], "logo.png", {
+    type: "image/png",
+  });
+  const data = await putFile<{ ok: boolean }>("/organization/logo", file);
+  expect(data).toEqual({ ok: true });
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({
+    method: "PUT",
+    url: "http://api.test/organization/logo",
+    credentials: "include",
+    contentType: "image/png",
+  });
+  expect(requests[0]?.body).toBe(file);
 });
 
 test("turns an error response into an ApiError", async () => {

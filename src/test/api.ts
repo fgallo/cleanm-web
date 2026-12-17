@@ -5,6 +5,9 @@ export type ApiRequest = {
   url: string;
   path: string;
   credentials: RequestCredentials | undefined;
+  // The type the body was sent as, when there was one.
+  contentType: string | undefined;
+  // What was sent: JSON as the value it stands for, a file as it is.
   body: unknown;
 };
 
@@ -20,7 +23,11 @@ export function mockApi(
       url: String(input),
       path: new URL(input).pathname,
       credentials: init?.credentials,
-      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      contentType: new Headers(init?.headers).get("Content-Type") ?? undefined,
+      body:
+        typeof init?.body === "string"
+          ? JSON.parse(init.body)
+          : (init?.body ?? undefined),
     };
     requests.push(request);
     return answer(request);

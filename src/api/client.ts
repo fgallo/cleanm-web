@@ -77,18 +77,22 @@ export function describeOutsideFields(
 
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
-export async function request<T>(
+// What a request sends: the body as it travels and the type it is of.
+type Payload = { contentType: string; body: BodyInit };
+
+async function send<T>(
   method: Method,
   path: string,
-  body?: unknown,
+  payload?: Payload,
 ): Promise<T> {
   const response = await fetch(apiUrl + path, {
     method,
     // The session is an HttpOnly cookie for the API's origin: the browser
     // only sends it to another origin when asked to.
     credentials: "include",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers:
+      payload === undefined ? {} : { "Content-Type": payload.contentType },
+    body: payload?.body,
   });
   if (response.status === 204) {
     return undefined as T;
@@ -102,6 +106,20 @@ export async function request<T>(
     throw toApiError(response.status, data);
   }
   return data as T;
+}
+
+export function request<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  return send<T>(
+    method,
+    path,
+    body === undefined
+      ? undefined
+      : { contentType: "application/json", body: JSON.stringify(body) },
+  );
 }
 
 export function get<T>(path: string): Promise<T> {
@@ -118,6 +136,12 @@ export function patch<T>(path: string, body: unknown): Promise<T> {
 
 export function put<T>(path: string, body: unknown): Promise<T> {
   return request<T>("PUT", path, body);
+}
+
+// A file is the body itself, under its own type: the API takes an image as
+// it is, not inside a multipart form (brief, section 5).
+export function putFile<T>(path: string, file: Blob): Promise<T> {
+  return send<T>("PUT", path, { contentType: file.type, body: file });
 }
 
 // The API answers a delete with `204` and no body.
