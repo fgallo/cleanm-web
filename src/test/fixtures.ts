@@ -3,6 +3,7 @@ import type { Client } from "@/api/clients.ts";
 import type { Helper } from "@/api/helpers.ts";
 import type { Invoice, InvoiceSummary } from "@/api/invoices.ts";
 import type { Job } from "@/api/jobs.ts";
+import type { OrganizationSettings } from "@/api/organization.ts";
 import type { Property } from "@/api/properties.ts";
 import type { RecurringSeries } from "@/api/recurring-series.ts";
 import type { MonthRevenue, Revenue } from "@/api/revenue.ts";
@@ -21,6 +22,32 @@ export const session: Session = {
     name: "Example Cleaning",
     timezone: "America/Toronto",
   },
+};
+
+// The settings of that organization: registered for HST, with twelve
+// invoices issued and no logo yet.
+export const organizationSettings: OrganizationSettings = {
+  id: session.organization.id,
+  name: session.organization.name,
+  timezone: session.organization.timezone,
+  addressLine1: "100 Example St",
+  addressLine2: "Suite 4",
+  city: "Toronto",
+  province: "ON",
+  postalCode: "M5V 2T6",
+  country: "CA",
+  phone: "416-555-0100",
+  email: "hello@example.com",
+  website: "www.example.com",
+  paymentInstructions: "Interac e-Transfer: hello@example.com",
+  taxName: "HST",
+  taxRateBasisPoints: 1300,
+  taxRegistrationNumber: "123456789 RT0001",
+  nextInvoiceNumber: 13,
+  lastInvoiceNumber: 12,
+  hasLogo: false,
+  createdAt: "2026-10-01T13:00:00.000Z",
+  updatedAt: "2026-10-01T13:00:00.000Z",
 };
 
 export const alice: Client = {
