@@ -27,6 +27,8 @@ import RevenuePage from "@/pages/revenue.tsx";
 import ServiceEditPage from "@/pages/service-edit.tsx";
 import ServiceNewPage from "@/pages/service-new.tsx";
 import ServicesPage from "@/pages/services.tsx";
+import SettingsEditPage from "@/pages/settings-edit.tsx";
+import SettingsPage from "@/pages/settings.tsx";
 import SignInPage from "@/pages/sign-in.tsx";
 
 // Every route of the client. `/sign-in` is the only public one; the rest
@@ -68,6 +70,8 @@ export default function App() {
             path="services/:serviceId/edit"
             element={<ServiceEditPage />}
           />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings/edit" element={<SettingsEditPage />} />
           <Route path="clients" element={<ClientsPage />} />
           <Route path="clients/new" element={<ClientNewPage />} />
           <Route path="clients/:clientId" element={<ClientPage />} />
