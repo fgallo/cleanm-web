@@ -226,8 +226,8 @@ cookie, so every request to the API is sent with credentials. API conventions
   (`gcTime: 0` in `revenueQueryOptions`): the page asks again each time it
   opens, and no page that changes one of those marks it stale.
 - `src/pages/services.tsx` (`/services`): what the business offers, where
-  "Services" on the menu leads, until the organization has a page of
-  settings to hold it. The list is in the owner's order, with those no
+  "Services" on the menu leads, until it moves under the settings of the
+  organization. The list is in the owner's order, with those no
   longer offered. A service is moved up or down in place: the API takes
   the order whole (`orderServices`, every id, in the order wanted) and
   answers the list, which is shown as it comes; a refusal means the list
@@ -238,6 +238,35 @@ cookie, so every request to the API is sent with credentials. API conventions
   Jobs and series carry the name of their service, so saving one asks for
   their lists again and drops every job cached on its own: the form of an
   invoice starts from that name.
+- `src/pages/settings.tsx` (`/settings`): the settings of the organization
+  (`src/api/organization.ts`), where "Settings" on the menu leads: the
+  business line by line as the API's PDF prints who issues an invoice, the
+  tax, the number the next invoice gets and the time zone. An invoice
+  copies them when it is generated, so a change reaches the invoices
+  generated from then on. The form is a page of its own
+  (`src/pages/settings-edit.tsx`, `/settings/edit`;
+  `src/components/organization-form.tsx` over an `OrganizationDraft` in
+  `src/lib/organization-draft.ts`, the tax rate typed as a percentage) and
+  returns to the settings once saved. `updateOrganization` sends only what
+  changed, like `updateJob`, and the page compares with what the form
+  started from, not with the settings as they are when it is sent: every
+  invoice generated moves the next number, and one that was not touched
+  is never sent. For the same reason the settings are not kept once their
+  pages are left (`gcTime: 0`, as for the revenue). The session carries
+  the name and the time zone of the organization, so saving writes them
+  there too: the header and every "today" follow without asking who is
+  signed in. The time zone is picked from those the browser knows
+  (`timeZones`), and the next number is kept in the form above the last
+  one issued, as the API keeps it.
+- `src/components/organization-logo.tsx`: the logo, on the page of the
+  settings. It is no field of the form: the image is sent on its own, as
+  soon as it is picked, as the body of the request under its own type
+  (`putFile` in `src/api/client.ts`; the API takes no multipart form), and
+  this part of the page owns those requests. It is shown by an `<img>` at
+  the API's address (`logoUrl`), which changes with the settings so that a
+  logo that was replaced is asked for again. Removing asks twice. What the
+  API refuses of the file itself, too large or not a PNG or JPEG, is said
+  in terms of the file, not of the request.
 - `src/lib/`: what pages share that is not a component. `format.ts` is how
   money, hours, a length of time, percentages, days and times read on screen
   (`en-CA` and CAD, like the API's invoice PDF, until the organization has a
